@@ -1595,6 +1595,68 @@ describe('Buildings', () => {
     expect(m.build[at]).toBe(Build.Road);
   });
 
+  it('says parking between two dead-end roads is no use, and sends no truck there', () => {
+    const world = World.create(7, 96);
+    world.tier = 1;
+    world.cash = 100_000;
+    const m = world.map;
+    const r = m.yOf(m.entry);
+    const free = (x: number, y: number) =>
+      m.inBounds(x, y) && m.terrain[m.idx(x, y)] === Terrain.Grass && m.build[m.idx(x, y)] === 0;
+    const x = [...Array(m.w).keys()].find(
+      (x) =>
+        [-1, 0, 1, 2].every((d) => m.build[m.idx(x + d, r)] === Build.Road) &&
+        [-1, 0, 1, 2].every((d) => [1, 2, 3, 4, 5].every((dy) => free(x + d, r + dy))),
+    )!;
+    // Two spurs off the road, the lot between them, nothing joining their far ends.
+    const spurs = [1, 2, 3, 4].flatMap((dy) => [m.idx(x - 1, r + dy), m.idx(x + 2, r + dy)]);
+    const lot = [2, 3, 4].flatMap((dy) => [m.idx(x, r + dy), m.idx(x + 1, r + dy)]);
+    world.command({ type: 'build', kind: 'road', tiles: [...spurs, ...lot] });
+    world.command({ type: 'build', kind: 'parking', tiles: lot });
+    const why = () => world.snapshot().parking[0].why;
+    // Running towards the road: in off a spur coming up from its dead end.
+    expect(why()).toMatch(/cannot drive into it/);
+    expect(freeParking(world, null, true)).toBeNull();
+    // Turned round: in off the road, but out onto a spur going on to its dead end.
+    world.command({ type: 'oneWay', tiles: [lot[0]], on: true });
+    expect(why()).toMatch(/never out again/);
+    expect(freeParking(world, null, true)).toBeNull();
+    // A truck parked there says so.
+    const space = parkingLots(m)[0].spaces.find((s) => s.ok)!;
+    world.trucks.push({
+      id: world.nextId++,
+      x: m.xOf(space.tiles[0]) + 0.5,
+      y: m.yOf(space.tiles[0]) + 0.5,
+      dir: 0,
+      path: [],
+      goal: space.tiles[0],
+      park: space.tiles[0],
+      lot: space.tiles,
+      state: 'parked',
+      bayIdx: -1,
+      cargo: 6,
+      capacity: 6,
+      value: 1,
+      boxes: false,
+      exports: true,
+      idle: 0,
+      timer: 0,
+      variant: 0,
+      contractId: -1,
+      company: 'Test',
+    } as never);
+    expect(truckWhy(world, world.trucks[0])).toMatch(/^Stuck in parking/);
+    world.trucks = [];
+    // The spurs joined at their far ends: trucks drive in and out.
+    world.command({
+      type: 'build',
+      kind: 'road',
+      tiles: [-1, 0, 1, 2].map((d) => m.idx(x + d, r + 5)),
+    });
+    expect(why()).toBeNull();
+    expect(freeParking(world, null, true)).not.toBeNull();
+  });
+
   it('lets trucks into the port only through a port gate', () => {
     const world = World.create(7, 96);
     world.tier = 1;

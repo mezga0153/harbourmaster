@@ -2,14 +2,14 @@
 // the ways to them, queues at them, and the costs trucks drive by.
 
 import type { World } from '../../world';
-import { behind, departure, lengthOf } from './traffic';
+import { arrival, behind, departure, lengthOf } from './traffic';
 import { Build, TICKS_PER_DAY } from '../../types';
 import type { Bay, Truck } from '../../state';
 import * as B from '../../balance';
 import { laneRuns, loadingSpots, truckCost, truckReach } from '../../rules/truckNav';
 import { gantryOf, quayHeading } from '../yardGantry';
 import { gantryRails, gantryYard } from '../../rules/footprint';
-import { exitRows, hasHighway } from '../../roads';
+import { exitRows, hasHighway, highwayOuts } from '../../roads';
 import type { CostFn } from '../../path';
 import { message, tip } from '../output';
 import { needsWideSpace, parkingLots } from '../../rules/parking';
@@ -819,11 +819,52 @@ export function lotTrouble(w: World, lot: ParkingLot): string | null {
   if (lot.why) return lot.why;
   if ((w.noWayIn.get(lot.tiles[0]) ?? -1) > w.tick) return NO_WAY_IN;
   const reach = truckReaches(w);
-  return lot.spaces.some((s) => reach[s.ends[0]] >= 0 && reach[s.ends[1]] >= 0)
-    ? null
-    : lot.outside
+  if (!lot.spaces.some((s) => reach[s.ends[0]] >= 0 && reach[s.ends[1]] >= 0)) {
+    return lot.outside
       ? 'Trucks cannot get to the roads beside it from the highway'
       : 'Trucks cannot get to the port roads beside it: they come in through a port gate';
+  }
+  // Each space driven through the way the lot runs: in, and out again.
+  const ways = lot.spaces.filter((s) => s.ok).map((s) => spaceTrouble(w, s));
+  if (ways.length === 0 || ways.includes(null)) return null;
+  return ways.includes('out') ? NO_WAY_OUT : NO_WAY_IN;
+}
+
+const NO_WAY_OUT =
+  'Trucks could drive into it but never out again the way its arrows show: the road they turn out onto leads nowhere, and they never turn about on a road one tile wide. Carry that road on, or join the roads at its ends, so they can drive away';
+
+/** What a lot's spaces have wrong with them, worked out once for each layout of the map; see spaceTrouble. */
+const spaceTroubles = new WeakMap<ParkingSpace, 'in' | 'out' | null>();
+
+/**
+ * Whether trucks cannot drive into parking space `space` off the highway
+ * the way its lot runs ('in'), or cannot drive out of it again and on to
+ * the highway, never turning about where they cannot ('out'): a road out
+ * of it that leads only to a dead end. Null when they can do both.
+ */
+export function spaceTrouble(w: World, space: ParkingSpace): 'in' | 'out' | null {
+  const known = spaceTroubles.get(space);
+  if (known !== undefined) return known;
+  const flow = lotOf(w, space.tiles[0])?.flow;
+  let trouble: 'in' | 'out' | null = null;
+  if (flow) {
+    const m = w.map;
+    if (!intoSpace(w, arrival(w, space.tiles[0]).tile, space, -1)) trouble = 'in';
+    else {
+      // Out onto the road on the out side, going on the way the lot runs,
+      // as parkCost lets it: never back round the hairpin.
+      const k = 1 - flow.in;
+      const end = space.ends[k];
+      const last = k === 0 ? space.tiles[0] : space.tiles[space.tiles.length - 1];
+      const hairpin = m.idx(m.xOf(end) - flow.along[0], m.yOf(end) - flow.along[1]);
+      const base = laneCost(w, truckCost(m));
+      const cost: CostFn = (i, f) => (f === end && i === hairpin ? Infinity : base(i, f));
+      const exits = hasHighway(m) ? highwayOuts(m) : [m.entry];
+      if (!exits.some((e) => w.drivePath(end, last, e, cost))) trouble = 'out';
+    }
+  }
+  spaceTroubles.set(space, trouble);
+  return trouble;
 }
 
 /** How long a lot no truck could drive into is left out before trucks try it again: a day. */
@@ -869,6 +910,8 @@ export function freeParking(
       const [a, b] = space.ends;
       // In from one road and out onto the other: both must lead somewhere.
       if (!space.ok || taken.has(space.tiles[0]) || reach[a] < 0 || reach[b] < 0) continue;
+      // Nor one it could not drive into, or out of again.
+      if (spaceTrouble(w, space)) continue;
       const d = bay ? w.distTo(space.tiles[0], bay) : Math.min(reach[a], reach[b]);
       if (d < bestD) {
         bestD = d;

@@ -120,6 +120,8 @@ import {
   lots,
   oneWayLane,
   queueRoom,
+  spaceAt,
+  spaceTrouble,
   stagedFor,
   stagingSpace,
 } from './roads/bays';
@@ -267,6 +269,12 @@ export function parkedWords(w: World, t: Truck): string {
 }
 
 export function truckWhy(w: World, t: Truck): string | undefined {
+  // Parked where it can never drive out again: nothing else matters till then.
+  const space = t.state === 'parked' ? spaceAt(w, t.park) : undefined;
+  if (space && spaceTrouble(w, space) === 'out') {
+    const lot = lots(w).find((l) => l.spaces.includes(space));
+    return `Stuck in ${lot?.name ? `parking ${lot.name}` : 'its parking space'}: the road it turns out onto, the way the lot's arrows show, leads nowhere, and trucks never turn about on a road one tile wide. Carry that road on, or join the roads at the lot's ends, so it can drive away.`;
+  }
   if (t.exports && t.state === 'parked' && w.tick >= (t.papers ?? Infinity)) {
     const store = t.boxes ? 'container yard' : 'crate storage';
     if (!w.outgoingRoom(t)) return `No outgoing ${store} has room for its load.`;
