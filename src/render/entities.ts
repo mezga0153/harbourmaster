@@ -811,7 +811,19 @@ export class Entities {
         const [gx, gz] = [x + Math.cos(dir) * d, z + Math.sin(dir) * d];
         // Come at it another way, its forks at the height of it from there.
         const lift = own ? liftFrom(this.map, own.goal, gx, gz) : h;
-        const goal = square ? { ...own.goal, dir } : { ...line, x: gx, z: gz, h: lift };
+        // Square on, its forks lined up under the load as the view draws
+        // it, and in at least as far as the game has it reach: its own plan
+        // may back off further to keep its body clear of what the game
+        // stands it by.
+        const ahead = own
+          ? Math.max(0, (gx - own.goal.x) * Math.cos(dir) + (gz - own.goal.z) * Math.sin(dir))
+          : 0;
+        const [sx, sz] = own
+          ? [own.goal.x + Math.cos(dir) * ahead, own.goal.z + Math.sin(dir) * ahead]
+          : [gx, gz];
+        const goal = square
+          ? { ...own.goal, x: sx, z: sz, dir, h: liftFrom(this.map, own.goal, sx, sz) }
+          : { ...line, x: gx, z: gz, h: lift };
         w.plan = { line, goal, away: [], stood: true };
         e.route = [w.from, line, w.plan.goal];
       }

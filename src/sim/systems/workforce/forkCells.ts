@@ -379,7 +379,6 @@ export function planCells(
   }
   // Else where it stops: the middle of the tile, where that is clear; else
   // the nearest clear corner on it, its edges too.
-  const [gx, gz] = [m.xOf(end) * SUB, m.yOf(end) * SUB];
   const c0 = size === 2 ? 2 : 1;
   // A dockhand stops a step from where another stands about, and nobody
   // stops where crates are stacked in storage, crates there or not.
@@ -389,8 +388,26 @@ export function planCells(
     const [lx, lz] = [cx - m.xOf(t) * SUB, cz - m.yOf(t) * SUB];
     return lx >= 1 && lx <= 2 && lz >= 1 && lz <= 2;
   };
-  const room = (vx: number, vz: number) =>
-    !cellsOf(vx, vz).some(([x, z]) => stack(x, z)) && (size === 2 || !taken.has(vx * 65536 + vz));
+  // Nor, where there is room elsewhere on the tile, in the half of a
+  // truck bay a truck stands in, one there yet or not: one backing in
+  // would come in over it.
+  const truckHalf = (cx: number, cz: number) => {
+    const t = tileOfCell(cx, cz);
+    if (t < 0 || m.build[t] !== Build.TruckBay) return false;
+    const bit = 1 << ((cz - m.yOf(t) * SUB) * SUB + (cx - m.xOf(t) * SUB));
+    return (bayCells(m.orient[t], 0.25, false, false) & bit) !== 0;
+  };
+  const roomBy = (vx: number, vz: number, bay: boolean) =>
+    !cellsOf(vx, vz).some(([x, z]) => stack(x, z) || (bay && truckHalf(x, z))) &&
+    (size === 2 || !taken.has(vx * 65536 + vz));
+  const [gx, gz] = [m.xOf(end) * SUB, m.yOf(end) * SUB];
+  let offBay = false;
+  for (let vz = gz; vz <= gz + SUB && !offBay; vz++) {
+    for (let vx = gx; vx <= gx + SUB && !offBay; vx++) {
+      offBay = roomBy(vx, vz, true) && free(vx, vz) && !walled(vx, vz);
+    }
+  }
+  const room = (vx: number, vz: number) => roomBy(vx, vz, offBay);
   const middle = room(gx + c0, gz + c0) && free(gx + c0, gz + c0) && !walled(gx + c0, gz + c0);
   const onTile = (vx: number, vz: number) =>
     middle
@@ -521,6 +538,29 @@ function takenStands(w: World, p: Dockhand): Set<number> {
   return out;
 }
 
+/** How far to either side of a truck's middle a forklift's body is over it, alongside it: their half widths. */
+const ALONGSIDE = TRUCK_HALF_WIDTH + 0.15;
+
+/**
+ * For each truck standing within two tiles of `near`, whether a forklift
+ * whose middle is at x, z has its body over the truck's, as it is drawn.
+ */
+function standingBodies(w: World, near: CellPoint): ((x: number, z: number) => boolean)[] {
+  const out: ((x: number, z: number) => boolean)[] = [];
+  for (const t of w.trucks) {
+    if (t.path.length > 0 || Math.hypot(t.x - near.x, t.y - near.z) > 2) continue;
+    const [px, py] = lanePos(w, t);
+    const [c, sn] = [Math.cos(t.dir), Math.sin(t.dir)];
+    const long = lengthOf(w, t) / 2;
+    out.push((x, z) => {
+      const along = (x - px) * c + (z - py) * sn;
+      const across = -(x - px) * sn + (z - py) * c;
+      return Math.abs(along) < long && Math.abs(across) < ALONGSIDE;
+    });
+  }
+  return out;
+}
+
 /** The trucks standing within reach of a plan, where they stand. */
 function trucksBy(w: World, p: Dockhand): string {
   let at = '';
@@ -577,6 +617,26 @@ export function moveCells(
         p.v = 0;
         return 'moving';
       }
+    }
+    // Waited long enough with no way round to a place to work the crate
+    // from, at a truck bay with a truck standing in it: a forklift works
+    // it from where it is, rather than drive on tile by tile over the truck.
+    const goalAt = { x: m.xOf(p.goal) + 0.5, z: m.yOf(p.goal) + 0.5 };
+    if (
+      want &&
+      near &&
+      !want.busy &&
+      ends.length > 0 &&
+      !made?.stand &&
+      sizeOf(p) === 2 &&
+      m.build[p.goal] === Build.TruckBay &&
+      standingBodies(w, goalAt).length > 0
+    ) {
+      p.lock = want.lock;
+      p.path = [];
+      p.v = 0;
+      plans.delete(p);
+      return 'arrived';
     }
     // Nowhere to stand for the crate on the tile it is on already: it works
     // it from here, unless it stands among crates or in a truck's way; the

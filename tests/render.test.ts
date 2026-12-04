@@ -738,6 +738,7 @@ describe('Forklifts handling crates', () => {
     const was = new Map<number, Seen>();
     let shown = new Map<Object3D, Vector3>();
     let hands = 0;
+    let fromHere = 0;
     let high = 0;
     let onTrucks = 0;
     let driving = 0;
@@ -773,7 +774,11 @@ describe('Forklifts handling crates', () => {
             const d = Math.hypot(root.position.x - p.line.x, root.position.z - p.line.z);
             if (d < 0.02 && Math.cos(dir - p.line.dir) > 0.9999 && p === w.plan) w.lined = true;
           }
-          if (v.load !== w.load && plan) {
+          // With no room beside the crates for a while, the game has it work
+          // them from where it is, and the view draws it there, going
+          // nowhere (its line and goal the one place): none of the below.
+          if (v.load !== w.load && plan && plan.line === plan.goal) fromHere++;
+          else if (v.load !== w.load && plan) {
             // The load changed hands: up to it, forks under it, square on.
             const pick = v.load > w.load;
             const moved = (pick ? [...shown] : [...crates]).filter(
@@ -849,6 +854,7 @@ describe('Forklifts handling crates', () => {
       }
     }
     expect(hands).toBeGreaterThan(30);
+    expect(fromHere).toBeLessThan(hands / 10);
     // Some up on a stack or a truck's bed, some onto the trucks.
     expect(high).toBeGreaterThan(5);
     expect(onTrucks).toBeGreaterThan(5);

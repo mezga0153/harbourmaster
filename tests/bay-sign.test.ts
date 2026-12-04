@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Box3, Group, Vector3, type Object3D } from 'three';
+import { Box3, Group, Vector3, type Mesh, type Object3D } from 'three';
 import { depotDoorTrouble, FACING, frontOf, placementError } from '../src/sim/rules';
 import { Build, TICKS_PER_DAY } from '../src/sim/types';
 import { World } from '../src/sim/world';
@@ -99,13 +99,23 @@ describe("A truck bay's sign", () => {
       });
       return { posts, lows };
     };
-    // How far a model reaches each way from its middle, unturned.
+    // How far a model reaches each way from its middle, unturned: its
+    // body, not its shadow flat on the ground, which the post may stand in.
     const sizeOf = (root: Object3D) => {
       const turned = root.clone();
       turned.position.set(0, 0, 0);
       turned.rotation.y = 0;
       turned.updateMatrixWorld(true);
-      return new Box3().setFromObject(turned);
+      const size = new Box3();
+      turned.traverse((o) => {
+        const mesh = o as Mesh;
+        if (!mesh.isMesh || !mesh.geometry) return;
+        mesh.geometry.computeBoundingBox();
+        const bb = mesh.geometry.boundingBox!;
+        if (bb.max.y - bb.min.y < 0.01) return;
+        size.union(new Box3().setFromObject(mesh));
+      });
+      return size;
     };
     // How far a point is inside a body facing `dir` round `x, z`, from
     // `behind` to `ahead` along it and `lo` to `hi` across; below 0 if clear.
