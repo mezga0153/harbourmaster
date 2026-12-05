@@ -6,6 +6,7 @@ import { rigItems } from './animations';
 import { el } from './controls';
 import { gallery } from './gallery';
 import { modelItems } from './models';
+import { progressionTab } from './progression';
 import { scenesTab } from './scenes';
 import { composerTab } from './composer/panel';
 
@@ -39,6 +40,7 @@ const TABS: Tab[] = [
       ),
   },
   { id: 'scenes', label: 'Scenes', make: scenesTab },
+  { id: 'progression', label: 'Progression', make: progressionTab },
   { id: 'composer', label: 'Composer', make: composerTab },
   {
     id: 'sounds',

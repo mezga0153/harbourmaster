@@ -326,3 +326,270 @@
 #devlab .lab-scenes .lab-boats .lab-why {
   color: var(--lab-text-2);
 }
+
+/* The progression tab (progression.ts): tiers, landmarks and gates, top to bottom. */
+#devlab .lab-progression {
+  overflow: auto;
+  padding: 20px 16px 60px;
+}
+
+#devlab .lab-progression > * {
+  max-width: 1080px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+#devlab .prog-intro h2 {
+  margin: 0 0 6px;
+}
+
+#devlab .prog-intro p {
+  color: var(--lab-text-2);
+  margin: 0 0 10px;
+  max-width: 75ch;
+}
+
+#devlab .prog-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+#devlab .prog-stages span {
+  background: var(--lab-panel);
+  border: 1px solid var(--lab-line);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  color: var(--lab-text-2);
+}
+
+#devlab .prog-stages b {
+  color: var(--lab-text);
+  font-weight: 600;
+}
+
+#devlab .prog-status {
+  font-size: 13px;
+  color: var(--lab-accent) !important;
+}
+
+#devlab .prog-tier,
+#devlab .prog-region {
+  margin-top: 28px;
+  background: var(--lab-panel);
+  border: 1px solid var(--lab-line);
+  border-left: 4px solid var(--lab-accent);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+#devlab .prog-region {
+  border-left-color: #5fa8d3;
+}
+
+#devlab .prog-tier header,
+#devlab .prog-card header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+#devlab .prog-tier h3,
+#devlab .prog-region h3 {
+  margin: 0;
+  font-size: 20px;
+}
+
+#devlab .prog-tag {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--lab-accent);
+}
+
+#devlab .prog-soon {
+  font-size: 11px;
+  color: var(--lab-text-2);
+  border: 1px dashed var(--lab-line);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+#devlab .prog-blurb {
+  color: var(--lab-text-2);
+  margin: 4px 0 10px;
+}
+
+#devlab .prog-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 20px;
+}
+
+@media (max-width: 720px) {
+  #devlab .prog-cols {
+    grid-template-columns: 1fr;
+  }
+}
+
+#devlab .prog-tier h5,
+#devlab .prog-gates h5 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--lab-text-2);
+}
+
+#devlab .prog-tier ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+#devlab .prog-tier li {
+  margin: 2px 0;
+}
+
+#devlab .prog-small {
+  font-size: 12px;
+  color: var(--lab-text-2);
+  margin-top: 8px;
+}
+
+#devlab .prog-landmarks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 10px;
+  margin: 12px 0 0 18px;
+  padding-left: 14px;
+  border-left: 2px dotted var(--lab-line);
+}
+
+#devlab .prog-region .prog-landmarks {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+}
+
+#devlab .prog-card {
+  background: #13202c;
+  border: 1px solid var(--lab-line);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+#devlab .prog-card h4 {
+  margin: 0;
+  font-size: 15px;
+  flex: 1;
+}
+
+#devlab .prog-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #22364a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#devlab .prog-cap {
+  font-size: 12px;
+  color: var(--lab-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+#devlab .prog-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+#devlab .prog-card dt {
+  color: var(--lab-text-2);
+}
+
+#devlab .prog-card dd {
+  margin: 0;
+}
+
+#devlab .prog-key {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--lab-accent);
+}
+
+#devlab .prog-gates {
+  margin: 12px 0 0 18px;
+  padding-left: 14px;
+  border-left: 2px dotted var(--lab-line);
+  overflow-x: auto;
+}
+
+#devlab .prog-gates table {
+  border-collapse: collapse;
+  font-size: 13px;
+  width: 100%;
+}
+
+#devlab .prog-gates th,
+#devlab .prog-gates td {
+  text-align: left;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--lab-line);
+  vertical-align: top;
+}
+
+#devlab .prog-gates th {
+  color: var(--lab-text-2);
+  font-weight: 500;
+}
+
+#devlab .prog-gates code {
+  font-size: 11px;
+  color: var(--lab-text-2);
+}
+
+/* Where the open dev game is. */
+#devlab .prog-live {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #8fd6a0;
+}
+
+#devlab .prog-bar {
+  height: 5px;
+  margin-top: 4px;
+  background: #0b141c;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+#devlab .prog-fill {
+  height: 100%;
+  background: #4fbf6a;
+}
+
+#devlab .done {
+  opacity: 0.55;
+}
+
+#devlab .prog-card.done h4::after,
+#devlab .prog-tier.done h3::after {
+  content: ' ✓';
+  color: #4fbf6a;
+}
+
+#devlab .prog-card.now,
+#devlab .prog-tier.now {
+  border-color: #4fbf6a;
+  box-shadow: 0 0 0 1px #4fbf6a inset;
+}
