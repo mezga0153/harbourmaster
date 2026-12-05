@@ -162,4 +162,26 @@ describe('A jib crane and crate storage reaching beyond it', () => {
     expect(jibReady(world, crane, store)).toBe(2);
     expect(tilesOf(world, far, true).filter((t) => t === near)).toHaveLength(2);
   });
+
+  it('marks outgoing storage holding exports red while no coaster line is signed', () => {
+    const { world, far } = port();
+    const store = world.bays.get(far)!;
+    store.outgoing = true;
+    const mark = () => problems(world).find((p) => p.idx === far);
+    expect(mark()).toBeUndefined();
+    for (let k = 0; k < 3; k++) stockUp(world, store, [10], true, [k]);
+    world.contracts = world.contracts.filter(
+      (c) => !(c.terms.kind === 'fishery' && c.terms.vessel === 'coaster'),
+    );
+    expect(mark()?.text).toMatch(
+      /^3 crates wait here to go out, but no shipping line sends coasters/,
+    );
+    // A coaster line signed: they will go out.
+    world.contracts.push({
+      ...world.contracts[0],
+      id: 9999,
+      terms: { ...(world.contracts[0].terms as object), kind: 'fishery', vessel: 'coaster' },
+    } as never);
+    expect(mark()).toBeUndefined();
+  });
 });

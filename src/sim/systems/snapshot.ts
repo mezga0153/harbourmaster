@@ -16,6 +16,7 @@ import {
   cancelFee,
   craneStack,
   cratesAt,
+  exportsAt,
   isBoxy,
   outAboard,
 } from '../helpers';
@@ -532,6 +533,7 @@ export function problems(w: World): ProblemView[] {
     out.push({ ...middle([g]), h: 1.6, text, type: 'yardGantry', idx: g });
   }
   const marked = shipperMarks(w, out);
+  noShipsMarks(w, out, marked);
   // Truck bays with no road in front or no way in behind for those who load them.
   for (const b of w.bays.values()) {
     if (b.tiles || b.pile || marked.has(b.idx)) continue;
@@ -598,6 +600,59 @@ export function problems(w: World): ProblemView[] {
       });
   }
   return out;
+}
+
+/**
+ * A red mark over outgoing storage holding cargo that no ship will come
+ * for: shippers' crates with no coaster line signed, or containers with no
+ * feeder line. The shippers' trucks keep bringing it, and they are paid
+ * only as it goes on board, so it says which line to sign.
+ */
+function noShipsMarks(w: World, out: ProblemView[], marked: Set<number>): void {
+  const m = w.map;
+  for (const boxes of [false, true]) {
+    const vessel = boxes ? 'feeder' : 'coaster';
+    const lines = (t: Contract['terms']) => t.kind === 'fishery' && t.vessel === vessel;
+    if (w.contracts.some((c) => lines(c.terms))) continue;
+    const held = [...(boxes ? w.yards : w.bays).values()].filter(
+      (b) => b.tiles && b.outgoing && !marked.has(b.idx) && exportsAt(b) > 0,
+    );
+    if (held.length === 0) continue;
+    const shippers = w.contracts
+      .filter(
+        (c) =>
+          c.terms.kind === 'shipper' &&
+          !isIce(c.terms) &&
+          (c.terms.cargo === 'container') === boxes,
+      )
+      .map((c) => c.terms.name);
+    const from = shippers.length > 0 ? ` from ${andList(shippers)}` : '';
+    const offers = w.offers.filter((o) => lines(o.terms)).map((o) => o.terms.name);
+    const sign =
+      offers.length > 0
+        ? `Sign one in Contracts: ${andList(offers)} ${offers.length === 1 ? 'is' : 'are'} on the board.`
+        : `Sign one in Contracts when one is offered.`;
+    const line = boxes ? 'container line sends feeders' : 'shipping line sends coasters';
+    for (const b of held) {
+      const tiles = b.tiles!;
+      out.push({
+        x: tiles.reduce((n, i) => n + m.xOf(i) + 0.5, 0) / tiles.length,
+        y: tiles.reduce((n, i) => n + m.yOf(i) + 0.5, 0) / tiles.length,
+        h: 1.2,
+        text: `${exportsAt(b)} ${boxes ? 'container' : 'crate'}${exportsAt(b) === 1 ? '' : 's'}${from} wait here to go out, but no ${line} to take them: they are paid for only as they go on board, and the storage fills up. ${sign}`,
+        type: boxes ? 'yard' : 'bay',
+        idx: b.idx,
+      });
+      marked.add(b.idx);
+    }
+  }
+}
+
+/** "a, b and c". */
+function andList(names: string[]): string {
+  return names.length < 2
+    ? names.join('')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
 /**
