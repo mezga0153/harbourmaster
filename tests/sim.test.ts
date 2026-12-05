@@ -4990,6 +4990,7 @@ describe('The Coastal Wharf’s landmarks', () => {
 
   it('are counted from an older save by how big its town is', () => {
     const world = World.create(5, 96);
+    world.tier = 1;
     world.debug({ type: 'debug', town: 650 });
     // Saved before each landmark doubled the town, counting its people as it did then.
     const save = world.toSave();
@@ -5106,11 +5107,12 @@ describe('The Container Port’s landmarks', () => {
 
   it('are counted from an older save whose town grew past the town hall', () => {
     const world = World.create(5, 96);
+    world.tier = 2;
     world.debug({ type: 'debug', town: 1400 });
     const save = world.toSave();
     const loaded = World.fromSave({
       ...save,
-      town: { ...save.town!, landmarks: at(Build.TownHall) + 1 },
+      town: { ...save.town!, landmarks: at(Build.TownHall) + 1, census: undefined },
     });
     expect(loaded.town!.landmarks).toBe(at(Build.College));
   });

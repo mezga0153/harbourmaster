@@ -237,6 +237,12 @@ export function landmarksByPopulation(pop: number): number {
   return n;
 }
 
+/** How many of LANDMARKS a port of `tier` can have open: up to the first whose goal waits on a later tier. */
+export function landmarksUpTo(tier: number): number {
+  const k = LANDMARKS.findIndex((l) => (l.tier ?? 0) > tier);
+  return k < 0 ? LANDMARKS.length : k;
+}
+
 /** The landmark the town is working towards, if the port's tier lets its goal count yet. */
 export function landmarkGoal(t: Town, tier: number): Landmark | null {
   const l = LANDMARKS[t.landmarks];

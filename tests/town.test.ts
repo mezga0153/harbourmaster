@@ -228,6 +228,7 @@ describe('Town', () => {
     // A save from before: a cannery town of 450 people as it counted them.
     const world = World.create(7, 96);
     const save = world.toSave();
+    save.tier = 1;
     save.town = { ...save.town!, landmarks: 4, demand: 450, census: undefined };
     const sizes = save.region!.places.map((p) => p.size / 32);
     save.region = {
@@ -239,6 +240,20 @@ describe('Town', () => {
     expect(back.region.places.map((p) => p.size)).toEqual(sizes.map((n) => n * 32));
     // Loaded again, nothing changes.
     expect(World.fromSave(back.toSave()).town!.demand).toBeCloseTo(back.town!.demand);
+  });
+
+  it('opens no landmarks as it loads a town counted since, and none past what the tier lets count', () => {
+    const world = World.create(7, 96);
+    world.tier = 1;
+    const save = world.toSave();
+    // A Coastal Wharf's town past the old caps, at its builders' yard.
+    save.town = { ...save.town!, landmarks: 5, demand: 2800, census: 2 };
+    expect(World.fromSave(save).town!.landmarks).toBe(5);
+    // One that loads with the Container Port's landmarks open: back to its town hall.
+    save.town = { ...save.town!, landmarks: 9 };
+    const back = World.fromSave(save);
+    expect(back.town!.landmarks).toBe(LANDMARKS.findIndex((l) => (l.tier ?? 0) > 1));
+    expect(LANDMARKS[back.town!.landmarks - 1].name).toBe('Town hall');
   });
 
   it('grows with the port into a city, and keeps clear of it', () => {

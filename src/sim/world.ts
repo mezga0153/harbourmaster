@@ -53,6 +53,7 @@ import {
   townStageUp,
   townWants,
   landmarksByPopulation,
+  landmarksUpTo,
   townRoom,
   townScale,
   LANDMARKS,
@@ -852,12 +853,19 @@ export class World {
       // A town from before its landmarks: as many done as it has, or a town
       // already past 300 people (as it counted them) has its restaurant, and so on, a step for
       // each cap it is past (towns with the restaurant grew on unchecked).
-      landmarks:
+      // Counted by size only from a save from before the town was counted
+      // again (`census`): a town counted since is far past the old caps.
+      landmarks: Math.min(
         old.landmarks === undefined
           ? this.landmarksOf(old)
-          : old.landmarks >= 3
+          : old.landmarks >= 3 && old.census === undefined
             ? Math.max(old.landmarks, landmarksByPopulation(this.oldPopulation(old)))
             : old.landmarks,
+        // None whose goal waits on a tier the port has not reached: saves
+        // loaded while each load counted the town again by its size had
+        // the Container Port's landmarks open in a Coastal Wharf.
+        landmarksUpTo(this.tier),
+      ),
       streak: old.streak ?? 0,
       goal: old.goal ?? 0,
       census: 2,
