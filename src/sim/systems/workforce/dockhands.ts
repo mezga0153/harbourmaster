@@ -1269,6 +1269,55 @@ export function landingReach(w: World): Uint8Array {
 }
 
 /**
+ * Which stretch of ground a dockhand can walk about each tile is in
+ * (numbered from 1; 0 where nobody walks), so a dock tile counts as theirs
+ * only when one of them can get to it.
+ */
+export function walkParts(w: World): Int32Array {
+  if (w.partsCache) return w.partsCache;
+  const m = w.map;
+  const part = new Int32Array(m.build.length);
+  let next = 0;
+  const queue: number[] = [];
+  for (let s = 0; s < part.length; s++) {
+    if (part[s] || !walkableAt(m, s)) continue;
+    part[s] = ++next;
+    queue.length = 0;
+    queue.push(s);
+    for (let k = 0; k < queue.length; k++) {
+      const t = queue[k];
+      for (const n of m.neighbors4(t)) {
+        if (part[n] || !walkableAt(m, n) || !throughDoor(w, n, t)) continue;
+        part[n] = next;
+        queue.push(n);
+      }
+    }
+  }
+  w.partsCache = part;
+  return part;
+}
+
+/**
+ * The stretches of ground the port's dockhands are on: each one's tile, or
+ * the ground beside it while they are on board a boat or in a hut.
+ */
+export function crewParts(w: World): Set<number> {
+  const part = walkParts(w);
+  const m = w.map;
+  const out = new Set<number>();
+  for (const p of w.people) {
+    if (p.kind !== 'dockhand') continue;
+    const t = w.tileOf(p);
+    if (part[t]) {
+      out.add(part[t]);
+      continue;
+    }
+    for (const n of m.neighbors4(t)) if (part[n]) out.add(part[n]);
+  }
+  return out;
+}
+
+/**
  * A boat the dockhands found nowhere to carry its crates into: it waits,
  * saying why (see boatWhy), and the player is told once in a while.
  */

@@ -81,7 +81,7 @@ import { gantries, gantryLifts, handView, liftedLoad, yardLooks } from './yardGa
 import { pileCells, shownCells } from './cargo/places';
 import { byHand, unloadWaiting } from './truckLoading';
 import { handlingPhase } from './workforce/crowding';
-import { parkedPoses } from './workforce/dockhands';
+import { crewParts, parkedPoses } from './workforce/dockhands';
 import { exportsWaiting, iceTrouble, readyWords, truckCargo } from './cargo/exports';
 import { shipperChecks, shipperTrouble } from './cargo/shipperTrouble';
 import {
@@ -150,8 +150,10 @@ export function boatWhy(w: World, b: Boat): string | undefined {
     if (b.vessel === 'coaster' && berthCount(w, b.draft, true) === 0) {
       return `No berth for a coaster: it needs a quay two tiles wide, in ${B.COASTER_DRAFT} m of water.`;
     }
-    if (b.vessel !== 'feeder' && !hands && [...w.cranes.values()].some((c) => c.kind === 'jib')) {
-      return 'With no dockhands to unload by hand, boats wait for a berth under a jib crane with room in crate storage in its reach. Hire dockhands, mark out more storage for cargo coming in by the cranes, or build more jib cranes.';
+    if (b.vessel !== 'feeder' && !hands) {
+      return [...w.cranes.values()].some((c) => c.kind === 'jib')
+        ? 'With no dockhands to unload by hand, boats wait for a berth under a jib crane with room in crate storage in its reach. Hire dockhands, mark out more storage for cargo coming in by the cranes, or build more jib cranes.'
+        : 'Nobody to unload it: the port has no dockhands, and no jib crane to swing its crates ashore. Hire dockhands (Staff), or build a jib crane with crate storage for cargo coming in beside it.';
     }
     // A berth under a jib crane with nowhere to swing crates into is no use.
     const idle = [...w.cranes.values()].some(
@@ -168,6 +170,13 @@ export function boatWhy(w: World, b: Boat): string | undefined {
       berthCount(w, b.draft, wide, false, true) === 0
     ) {
       return 'No berth it fits is one it could be unloaded at: dockhands cannot walk from any to a truck bay or crate storage for cargo coming in, and no jib crane with crate storage beside it stands over one. Join the quay to them with footpaths or quay, or build a jib crane with storage next to it.';
+    }
+    if (
+      b.vessel !== 'feeder' &&
+      berthCount(w, b.draft, wide, false, true) > 0 &&
+      berthCount(w, b.draft, wide, false, true, crewParts(w)) === 0
+    ) {
+      return 'None of the dockhands can get to a berth it fits: they are on ground no path joins to that quay. Join it to where they are with footpaths, port roads or quay, or build a jib crane with storage next to a berth.';
     }
     return 'Every berth it fits is taken, or a boat is coming or going in the way. More berths help.';
   }

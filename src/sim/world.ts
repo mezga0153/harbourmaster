@@ -509,6 +509,8 @@ export class World {
   dockCache: ReturnType<typeof docks> | null = null;
   /** Tiles dockhands can walk to a truck bay or crate storage from; see landingReach. Not saved. */
   landingCache: Uint8Array | null = null;
+  /** Which walkable stretch each tile is in, for dockhands; see walkParts. Not saved. */
+  partsCache: Int32Array | null = null;
   gateCache: Set<number>[] | null = null;
   /** Boats held up this tick only by a ship pulling out. Not saved. */
   roomWait = new WeakSet<Boat>();
@@ -950,6 +952,7 @@ export class World {
     this.capacityCache = null;
     this.dockCache = null;
     this.landingCache = null;
+    this.partsCache = null;
     this.gateCache = null;
     this.buoyCache = null;
     this.anchorageTile = -1;

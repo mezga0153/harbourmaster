@@ -31,7 +31,7 @@ import { sail } from './seamanship';
 import { pilot } from './pilots';
 import { planDeparture } from './navigation';
 import { tugReady } from '../tugs';
-import { landingReach, muster } from '../workforce/dockhands';
+import { crewParts, landingReach, muster, walkParts } from '../workforce/dockhands';
 import { exportsComing, stillLoading } from '../cargo/exports';
 import { jibStore } from '../cargo/stores';
 import { jibStores } from '../cranes';
@@ -712,12 +712,21 @@ export function jibAt(w: World, berth: number): boolean {
  * storage for cargo coming in. Never from the ground round a crane or off
  * machines-only quay, nor from a jetty nothing but grass joins to the port.
  */
-export function handsReach(w: World, berth: number, jetty: number, half = 1): boolean {
+export function handsReach(
+  w: World,
+  berth: number,
+  jetty: number,
+  half = 1,
+  crew?: Set<number>,
+): boolean {
   const m = w.map;
   const reach = landingReach(w);
-  if (reach[jetty]) return true;
+  // With `crew`, only where one of the port's dockhands can walk to as well.
+  const part = crew ? walkParts(w) : null;
+  const ours = (t: number) => reach[t] && (!part || crew!.has(part[t]));
+  if (ours(jetty)) return true;
   for (const t of mooredTiles(w, berth, jetty, half) ?? [berth]) {
-    for (const n of m.neighbors4(t)) if (isDock(m.build[n]) && reach[n]) return true;
+    for (const n of m.neighbors4(t)) if (isDock(m.build[n]) && ours(n)) return true;
   }
   return false;
 }
@@ -762,7 +771,8 @@ export function pickTile(w: World, c: Crane): number {
 /**
  * How many boats of this draft could moor at once, ignoring current
  * traffic; with `unloadable`, only where they could be unloaded: by hand
- * (see handsReach) or by a jib crane with crate storage beside it.
+ * (see handsReach; with `crew`, only where those dockhands can get to) or
+ * by a jib crane with crate storage beside it.
  */
 export function berthCount(
   w: World,
@@ -770,6 +780,7 @@ export function berthCount(
   wide = false,
   needCrane = false,
   unloadable = false,
+  crew?: Set<number>,
 ): number {
   const m = w.map;
   const water = boatCostFor(w, draft);
@@ -787,7 +798,7 @@ export function berthCount(
       if (unloadable && !needCrane) {
         const jib = w.cranes.get(j);
         const craned = !!jib && jib.kind === 'jib' && jibStores(w, jib).length > 0;
-        if (!craned && !handsReach(w, n, j, boatHalf(w, needCrane))) continue;
+        if (!craned && !handsReach(w, n, j, boatHalf(w, needCrane), crew)) continue;
       }
       if (!chosen.some((c) => berthsClash(w, here, c))) chosen.push(here);
     }
@@ -810,8 +821,10 @@ export function freeBerths(
   const long = needCrane || bulk;
   const taken = w.boats.filter((b) => b.berth >= 0);
   const out: { berth: number; jetty: number; d: number; craned: boolean }[] = [];
-  // With nobody to unload by hand, boats wait for a berth under a jib crane.
-  let cranes = false;
+  // The ground the port's dockhands are on: a berth only they could unload
+  // is one they can walk to. With none, boats wait for a jib crane.
+  const crew = crewParts(w);
+  let noCrew = false;
   for (let j = 0; j < m.build.length; j++) {
     if (!dockInUse(w, j)) continue;
     for (const n of m.neighbors4(j)) {
@@ -835,11 +848,14 @@ export function freeBerths(
       // Lying square under the jib crane, centred on it.
       const jib = w.cranes.get(j);
       const craned = !!jib && jib.kind === 'jib' && !!jibStore(w, jib);
-      cranes ||= craned;
       // Nobody could unload it by hand next to a crane, off machines-only
-      // quay, or at a jetty the dockhands cannot walk to storage from: a
-      // boat is never sent where nothing can unload it.
-      if (!long && !craned && !handsReach(w, n, j, boatHalf(w, long))) continue;
+      // quay, at a jetty the dockhands cannot walk to storage from, or
+      // where no dockhand can get to: a boat is never sent where nothing
+      // can unload it.
+      if (!long && !craned && !handsReach(w, n, j, boatHalf(w, long), crew)) {
+        noCrew ||= handsReach(w, n, j, boatHalf(w, long));
+        continue;
+      }
       const here = { berth: n, jetty: j, vessel };
       if (taken.some((t) => berthsClash(w, here, t))) continue;
       // Not while another boat is still pulling out of it.
@@ -865,11 +881,8 @@ export function freeBerths(
       out.push({ berth: n, jetty: j, d, craned });
     }
   }
-  const hands = needCrane || w.people.some((q) => q.kind === 'dockhand');
-  if (!hands && cranes && out.some((b) => !b.craned)) tip(w, 'noHands');
-  return out
-    .filter((b) => hands || !cranes || b.craned)
-    .sort((a, b) => a.d - b.d || a.berth - b.berth);
+  if (noCrew && crew.size === 0) tip(w, 'noHands');
+  return out.sort((a, b) => a.d - b.d || a.berth - b.berth);
 }
 
 export function tryBerth(w: World, boat: Boat): boolean {

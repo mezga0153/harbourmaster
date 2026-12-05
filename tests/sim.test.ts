@@ -854,20 +854,15 @@ describe('Coastal Wharf tier', () => {
     quayPort(world);
     world.command({ type: 'buyMachine', kind: 'forklift', tile: buildDepot(world) });
     fireDockhands(world);
-    for (let t = 0; t < TICKS_PER_DAY * 2 && !world.boats.some((b) => b.state === 'moored'); t++) {
-      world.step();
-    }
-    const boat = world.boats.find((b) => b.state === 'moored')!;
-    expect(boat).toBeDefined();
-    const load = boat.crates;
-    expect(load).toBeGreaterThan(0);
-    for (let t = 0; t < 200; t++) world.step();
-    expect(boat.crates).toBe(load);
+    // With nobody to unload it by hand, no boat is sent in to a berth.
+    for (let t = 0; t < TICKS_PER_DAY; t++) world.step();
+    expect(world.boats.some((b) => b.state === 'moored' && b.crates > 0)).toBe(false);
     expect(world.stats.cratesHandled).toBe(0);
     // A dockhand lifts them off and carries each straight to the truck bay,
     // setting none down on the quay for the forklift.
     world.command({ type: 'hire', candidateId: world.candidates[0].id });
-    for (let t = 0; t < TICKS_PER_DAY && world.stats.cratesHandled < 4; t++) {
+    // The boat sails in from the anchorage first.
+    for (let t = 0; t < TICKS_PER_DAY * 2 && world.stats.cratesHandled < 4; t++) {
       world.step();
       expect(world.piles.size).toBe(0);
     }
