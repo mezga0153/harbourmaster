@@ -72,6 +72,7 @@ export function runHelpAction(action: GuideAction, actions: Actions): void {
     panel.value = action.panel;
   }
   if (action.inspect) {
+    if (g?.id === 'start') guide.value = { ...g, practice: true, freeCamera: false, follow: false };
     const s = snapshot.value;
     if (!s) return;
     tool.value = 'select';

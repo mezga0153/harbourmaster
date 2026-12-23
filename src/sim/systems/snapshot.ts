@@ -1,3 +1,4 @@
+import { deliveryView } from './delivery';
 import { needsWideSpace } from '../rules/parking';
 // What the view sees of the game each frame (see protocol/views.ts): the
 // snapshot, and the words that explain why a boat, worker, truck, crane or
@@ -1217,6 +1218,8 @@ export function buildSnapshot(w: World): Snapshot {
   }));
   const cap = capacity(w);
   return {
+    delivery: deliveryView(w),
+    kerb: kerbs[0]?.idx,
     learning: {
       ...structuredClone(w.learning),
       seenTips: [...w.learning.tips],

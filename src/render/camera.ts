@@ -86,7 +86,39 @@ export class IsoCamera {
     this.viewSize = MathUtils.clamp(size, MIN_VIEW, MAX_VIEW);
   }
 
+  /** Fitting a lesson must never fight the player's drag, keys or pinch. */
+  onManualMove?: () => void;
+
+  /** Project ground points onto the camera axes and centre them in the unobscured pixels. */
+  frameGround(
+    points: { x: number; y: number }[],
+    width: number,
+    height: number,
+    rect: { left: number; right: number; top: number; bottom: number },
+  ): void {
+    const { left, right, top, bottom } = rect;
+    if (!points.length || right <= left || bottom <= top || height <= 0) return;
+    const [rx, rz] = this.right;
+    const pitch = Math.sin(PITCH);
+    const u = points.map((p) => p.x * rx + p.y * rz);
+    const v = points.map((p) => (-p.x * rz + p.y * rx) * pitch);
+    const minU = Math.min(...u),
+      maxU = Math.max(...u);
+    const minV = Math.min(...v),
+      maxV = Math.max(...v);
+    // Leave room for the hull, the pickup beside the heap and their height above ground.
+    this.fly = undefined;
+    this.setViewSize(
+      height * Math.max((maxU - minU + 5) / (right - left), (maxV - minV + 5) / (bottom - top)),
+    );
+    const scale = this.viewSize / height;
+    const across = (minU + maxU - (left + right - width) * scale) / 2;
+    const down = (minV + maxV - (top + bottom - height) * scale) / (2 * pitch);
+    this.lookAt(across * rx - down * rz, across * rz + down * rx);
+  }
+
   zoom(factor: number): void {
+    this.onManualMove?.();
     this.fly = undefined;
     this.viewSize = MathUtils.clamp(this.viewSize * factor, MIN_VIEW, MAX_VIEW);
   }
@@ -99,6 +131,7 @@ export class IsoCamera {
 
   /** Pan in camera-relative ground units (right, forward). */
   panWorld(right: number, forward: number): void {
+    this.onManualMove?.();
     this.fly = undefined;
     const yaw = this.yaw;
     this.target.x += Math.cos(yaw) * right - Math.sin(yaw) * forward;

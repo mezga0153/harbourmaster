@@ -268,3 +268,15 @@
     max-height: min(36dvh, calc(100dvh - var(--bar) - var(--tray) - 100px));
   }
 }
+@media (max-width: 760px) {
+  .guide-coach.compact {
+    gap: 5px;
+    padding: 8px 12px;
+  }
+  .guide-coach.compact .link + .link {
+    margin-left: 4px;
+  }
+  .hud:has(.guide-coach.compact) .side.panel {
+    max-height: 30dvh;
+  }
+}

@@ -798,6 +798,7 @@ export function truckLeave(w: World, t: Truck): void {
     }
     // Towards the town's next landmark, crates of what it wants sent out, or containers.
     const goal = w.town && landmarkGoal(w.town, w.tier)?.goal;
+    const marketBefore = w.town?.landmarks === 0 ? w.town.goal : undefined;
     if (goal && !goal.aboard && w.town && t.boxes === (goal.cargo === 'container')) {
       w.town.goal += t.boxes
         ? t.cargo
@@ -805,6 +806,17 @@ export function truckLeave(w: World, t: Truck): void {
       openLandmark(w, landmarkDue(w.town, false, w.tier));
     }
     const income = payout(w, t.value);
+    const trace = w.delivery;
+    if (trace?.crate && t.load?.includes(trace.crate)) {
+      trace.receipt = { phase: 'paid', id: t.id, income };
+      if (marketBefore !== undefined && goal?.perDay && w.town && w.town.goal > marketBefore) {
+        trace.receipt.market = {
+          added: w.town.goal - marketBefore,
+          today: w.town.goal,
+          target: goal.perDay,
+        };
+      }
+    }
     book(w, t.boxes ? 'containers' : 'cargo', income);
     w.stats.earned += income;
     w.stats.trucks++;

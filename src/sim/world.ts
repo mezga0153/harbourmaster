@@ -71,6 +71,7 @@ import { CARGO_EVERY, CARGO_SAMPLES, emptyLedger, isMachine } from './helpers';
 import type { Crossing, Vehicle } from './helpers';
 import { message, tip } from './systems/output';
 import { cargoStats } from './systems/snapshot';
+import { followDelivery, type Delivery } from './systems/delivery';
 import { buildSnapshot } from './systems/snapshot';
 import {
   drainEvents as eventsOut,
@@ -554,6 +555,7 @@ export class World {
   dockKey = new Map<number, number>();
   /** Advisor tips already given, so each comes once a game. */
   tipsSeen = new Set<string>();
+  delivery?: Delivery;
   learning: import('./state').LearningProgress = {
     tips: [],
     readTips: [],
@@ -1134,6 +1136,9 @@ export class World {
         if (!this.learning.marks.includes(mark)) this.learning.marks.push(mark);
         return;
       }
+      case 'followDelivery':
+        this.delivery = cmd.active ? followDelivery(this, cmd.entity) : undefined;
+        break;
       case 'help':
         if (cmd.id.length < 40 && Number.isInteger(cmd.step) && cmd.step >= 0 && cmd.step < 50) {
           this.learning.guideSteps[cmd.id] = cmd.step;

@@ -71,6 +71,8 @@ export const guide = signal<{
   id: GuideId;
   step: number;
   practice?: boolean;
+  follow?: boolean;
+  freeCamera?: boolean;
   target?: number;
 } | null>(null);
 

@@ -566,7 +566,21 @@ export interface ProblemView {
   idx: number;
 }
 
+export type DeliveryView =
+  | { phase: 'boat' | 'dockhand' | 'pickup'; id: number }
+  | { phase: 'heap'; tile: number }
+  | {
+      phase: 'paid';
+      id: number;
+      income: number;
+      market?: { added: number; today: number; target: number };
+    }
+  | { phase: 'lost' };
+
 export interface Snapshot {
+  delivery?: DeliveryView;
+  /** Road end used in the starter lesson. */
+  kerb?: number;
   /** Learning state and the buildings needed by the guides. */
   learning: import('../sim/state').LearningProgress & {
     seenTips: string[];

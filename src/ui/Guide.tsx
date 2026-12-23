@@ -3,7 +3,8 @@ import { guideFrames, type Frame, type PictureId } from '../render/guides';
 import { checkStep, GUIDES } from './guides';
 import type { Actions } from './actions';
 import { availableAction, runHelpAction } from './learning';
-import { guide, openCategory, panel, snapshot, tool } from './store';
+import { deliveryLabel } from './delivery';
+import { guide, narrow, openCategory, panel, snapshot, tool } from './store';
 import { InfoHeader } from './widgets';
 
 // A guide over the game: its steps one at a time, each with its picture
@@ -68,6 +69,17 @@ export function GuideDialog({ actions }: { actions: Actions }) {
   const g = guide.value;
   const s = snapshot.value;
   const box = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const phase = g?.follow ? s?.delivery?.phase : undefined;
+  useEffect(() => {
+    if (phase !== 'paid' && phase !== 'lost') return;
+    const timeout = setTimeout(() => {
+      const current = guide.peek();
+      if (current?.follow) guide.value = { ...current, follow: false };
+    }, 6500);
+    return () => clearTimeout(timeout);
+  }, [phase]);
+  useEffect(() => setExpanded(false), [g?.id, g?.step, g?.practice]);
   const previousGuide = useRef<string | null>(null);
   useEffect(() => {
     if (!g) {
@@ -105,6 +117,8 @@ export function GuideDialog({ actions }: { actions: Actions }) {
   const current = statuses[g.step];
   const done = statuses.every((c) => !c || c.done);
   const count = statuses.filter((c) => c?.done).length;
+  const delivery = g.id === 'start' && g.step < 3 && s.kerb !== undefined;
+  const compact = g.practice && narrow.value && current;
   const last = g.step === def.steps.length - 1;
   const close = (complete = false) => {
     actions.send({
@@ -116,7 +130,7 @@ export function GuideDialog({ actions }: { actions: Actions }) {
     guide.value = null;
   };
   const go = (step: number) => {
-    guide.value = { ...g, step };
+    guide.value = { ...g, step, follow: step < 3 && g.follow };
   };
   const toggle = () => {
     if (!g.practice) {
@@ -124,8 +138,53 @@ export function GuideDialog({ actions }: { actions: Actions }) {
       openCategory.value = null;
     }
     tool.value = 'select';
-    guide.value = { ...g, practice: !g.practice };
+    guide.value = { ...g, practice: !g.practice, follow: false, freeCamera: false };
   };
+  const followButton = delivery && (
+    <button
+      class="btn"
+      onClick={() => {
+        if (!g.follow) {
+          panel.value = null;
+          openCategory.value = null;
+          tool.value = 'select';
+        }
+        setExpanded(false);
+        guide.value = { ...g, practice: true, follow: !g.follow, freeCamera: !!g.follow };
+      }}
+    >
+      {g.follow
+        ? phase === 'paid' || phase === 'lost'
+          ? 'Dismiss'
+          : 'Stop following'
+        : 'Follow this load'}
+    </button>
+  );
+  const status = g.follow && (
+    <p class="guide-check" role="status">
+      {deliveryLabel(s.delivery)}
+    </p>
+  );
+  if (compact && !expanded)
+    return (
+      <div class="panel guide guide-coach compact" role="region" aria-label={step.title}>
+        <div class="guide-mode">
+          <span class={current.done ? 'pos' : ''}>
+            {current.done ? '✓' : '○'} {current.label}
+          </span>
+          <button class="link" onClick={() => setExpanded(true)}>
+            Lesson
+          </button>
+          {!last && (
+            <button class="link" onClick={() => go(g.step + 1)}>
+              Next
+            </button>
+          )}
+        </div>
+        {status}
+        {followButton}
+      </div>
+    );
   const content = (
     <div
       ref={box}
@@ -171,6 +230,11 @@ export function GuideDialog({ actions }: { actions: Actions }) {
         <span class="muted">
           {g.practice ? 'Practice in your port' : 'Game paused while you read'}
         </span>
+        {compact && (
+          <button class="link" onClick={() => setExpanded(false)}>
+            Collapse
+          </button>
+        )}
         <button class="link" onClick={toggle}>
           {g.practice ? 'Read with example' : 'Try in my port'}
         </button>
@@ -196,17 +260,22 @@ export function GuideDialog({ actions }: { actions: Actions }) {
           {current.done ? '✓' : '○'} {current.label}
         </p>
       )}
+      {status}
       <div class="actions guide-actions">
         {step.actions?.map((a) => (
           <button
             key={a.label}
             class="btn"
             disabled={!availableAction(a)}
-            onClick={() => runHelpAction(a, actions)}
+            onClick={() => {
+              setExpanded(false);
+              runHelpAction(a, actions);
+            }}
           >
             {a.label}
           </button>
         ))}
+        {followButton}
       </div>
       <details class="guide-checklist">
         <summary>

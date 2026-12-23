@@ -28,7 +28,14 @@ import { Structures } from './structures';
 import { Designations } from './structures/labels';
 import { Trains } from './trains';
 import { BulkLayer } from './bulk';
-import { buildLand, buildRocks, buildSeabed, buildSeabedDetail, buildTrees } from './terrain';
+import {
+  buildLand,
+  buildRocks,
+  buildSeabed,
+  buildSeabedDetail,
+  buildTrees,
+  surfaceY,
+} from './terrain';
 import { Water } from './water';
 import {
   DEFAULT_GRAPHICS,
@@ -91,6 +98,7 @@ export class Renderer {
   private last = performance.now();
   private start = performance.now();
   private selectedId: number | null = null;
+  private deliveryHeap?: number;
   private tmp = new Vector3();
   private sunTarget = new Vector3();
   private viewDir = new Vector3();
@@ -151,6 +159,7 @@ export class Renderer {
   }
 
   setMap(map: GameMap): void {
+    this.deliveryHeap = undefined;
     if (this.layers) {
       this.scene.remove(this.layers.root);
       this.layers.water.dispose();
@@ -273,6 +282,7 @@ export class Renderer {
     this.layers.structures.setSpeed(s.speed);
     this.layers.structures.setTick(s.tick);
     this.layers.structures.setPiles(s.piles);
+    this.deliveryHeap = s.delivery?.phase === 'heap' ? s.delivery.tile : undefined;
     this.layers.structures.setCranes(s.cranes);
     this.layers.designations.set(s.bays, s.yards, s.parking);
     this.layers.structures.setGates(s.entities.filter((e) => e.kind === 'truck'));
@@ -470,7 +480,12 @@ export class Renderer {
         this.selectedId !== null
           ? this.layers.entities.positionOf(this.selectedId, this.tmp)
           : null;
-      this.overlay.setRing(pos, 1);
+      if (!pos && this.deliveryHeap !== undefined) {
+        const { map } = this.layers;
+        const x = map.xOf(this.deliveryHeap),
+          z = map.yOf(this.deliveryHeap);
+        this.overlay.setRing(this.tmp.set(x + 0.5, surfaceY(map, x, z), z + 0.5), 1.65);
+      } else this.overlay.setRing(pos, 1);
     }
     this.updateFloaters(now);
     this.gl.render(this.scene, this.cam.camera);

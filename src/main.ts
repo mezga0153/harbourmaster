@@ -41,6 +41,7 @@ import {
   tool,
 } from './ui/store';
 import './ui/style.css';
+import { wireDelivery } from './ui/delivery';
 import { guidePause } from './ui/learning';
 import { startMayor } from './ui/mayorTalk';
 import { applyView, readView, trackView } from './view-url';
@@ -121,6 +122,7 @@ const actions: Actions = {
   mainMenu: () => exitSave.begin((quiet) => send({ type: 'save', quiet })),
   leaveAnyway: toTitle,
 };
+wireDelivery(renderer.cam, () => map, send);
 guide.subscribe((g) => readingPause.update(!!g && !g.practice, snapshot.peek()?.speed ?? 0));
 selection.subscribe((sel) => {
   if (sel?.type !== 'entity') return;
