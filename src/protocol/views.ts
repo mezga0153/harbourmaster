@@ -477,6 +477,9 @@ export interface TownView {
   homes: number;
   /** People the port's jobs and trade would support. */
   target: number;
+  /** Long-run support with one more job or one additional local crate per day. */
+  withHire: number;
+  withLocal: number;
   jobs: number;
   /** Crates' worth of goods sent out by road a day, lately. */
   goods: number;

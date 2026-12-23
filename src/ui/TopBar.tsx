@@ -6,6 +6,7 @@ import type { Actions } from './actions';
 import { dayProgress, formatDate, money } from './format';
 import { Icon, type IconName } from './icons';
 import { SoundControl } from './Sound';
+import { upgradeGoal } from './growth';
 import { goalCount, heldBack, workingTowards } from './TownGoal';
 import { soundSettings } from './prefs';
 import {
@@ -120,6 +121,7 @@ export function TopBar({ actions }: { actions: Actions }) {
   if (!s) return null;
   const t = town.value;
   const goal = workingTowards(s);
+  const upgrade = upgradeGoal(t);
   const waiting = MENU.some((m) => m.badge(s) !== null);
   return (
     <header class="topbar panel">
@@ -171,7 +173,7 @@ export function TopBar({ actions }: { actions: Actions }) {
           {s.staff}
         </Stat>
         {/* Room for the town's goal instead, while there is one. */}
-        {!goal && (
+        {!goal && !upgrade && (
           <Stat icon="box" label="Crates" title="Crates handled so far" priority={3}>
             {s.stats.cratesHandled.toLocaleString('en-US')}
           </Stat>
@@ -189,6 +191,13 @@ export function TopBar({ actions }: { actions: Actions }) {
               bar={t.next && !t.next.waiting ? landmarkProgress(t.next) : undefined}
             >
               {t.population.toLocaleString('en-US')}
+            </Stat>
+          </button>
+        )}
+        {upgrade && (
+          <button class="stat-button town-goal" onClick={openTown} title={upgrade.reason}>
+            <Stat label={upgrade.name} title="" priority={2} bar={upgrade.progress}>
+              {upgrade.label}
             </Stat>
           </button>
         )}

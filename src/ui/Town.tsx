@@ -4,7 +4,8 @@ import { TIERS } from '../sim/tiers';
 import { TOWN_STAGES } from '../sim/town';
 import type { Actions } from './actions';
 import { money } from './format';
-import { openGuide, selection, snapshot } from './store';
+import { upgradeGoal } from './growth';
+import { panel, openGuide, selection, snapshot } from './store';
 import type { PortTrainState } from '../sim/railway';
 import { InfoHeader, Meter, PortTownTabs } from './widgets';
 
@@ -42,21 +43,44 @@ function NextStep() {
     );
   }
   // Its goal waits on the port's next step: that first, the landmark after.
-  if (n.waiting) {
+  const upgrade = upgradeGoal(t);
+  if (n.waiting && upgrade) {
     return (
       <div class="card town-next">
         <div class="card-head">
-          <strong>Next: upgrade the port to a {n.waiting}</strong>
-          {t.cap !== null && (
-            <span class={`badge ${t.population >= t.cap ? 'bad' : ''}`}>
-              {count(t.population)} / {count(t.cap)} people
-            </span>
-          )}
+          <strong>{n.waiting}</strong>
+          <span class="badge">{upgrade.label} people</span>
         </div>
-        <p>
-          The town's next landmark comes once the port is a {n.waiting}: upgrade it in the Port
-          panel (P). Till then the town can {cap(t.cap)}.
+        <Meter value={upgrade.progress} tone="ok" />
+        <p>{upgrade.reason}</p>
+        {upgrade.gap > 0 && (
+          <>
+            <div class="section-title">Projected support</div>
+            <dl class="props">
+              <dt>One more hire</dt>
+              <dd>{count(t.withHire)} people</dd>
+              <dt>One extra local crate a day</dt>
+              <dd>{count(t.withLocal)} people</dd>
+            </dl>
+            <p class="muted">
+              Each estimate changes one thing from the last daily figures. A new crate delivered to
+              a local shop counts for both road trade and local supply. Growth takes time.
+            </p>
+          </>
+        )}
+        <p class="muted">
+          The town can {cap(t.cap)}. Work on the {n.name.toLowerCase()} starts counting after the
+          upgrade.
         </p>
+        <button
+          class="link"
+          onClick={() => {
+            selection.value = null;
+            panel.value = 'port';
+          }}
+        >
+          See upgrade requirements ›
+        </button>
         {t.opened.length > 0 && <p class="muted">Open already: {t.opened.join(', ')}.</p>}
       </div>
     );
@@ -182,7 +206,7 @@ export function TownPanel({ actions }: { actions: Actions }) {
           </p>
         </div>
       )}
-      {tier && !tier.comingSoon && (
+      {tier && !tier.comingSoon && !t.next?.waiting && (
         <div class="card town-port">
           <div class="card-head">
             <strong>The port grows with the town</strong>

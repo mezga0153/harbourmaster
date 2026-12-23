@@ -1335,6 +1335,10 @@ export function buildSnapshot(w: World): Snapshot {
       population: population(w.town, w.map),
       homes: townRoom(w.town, w.map),
       target: Math.round(townTarget(w.town)),
+      withHire: Math.round(townTarget({ ...w.town, jobs: w.town.jobs + 1 })),
+      withLocal: Math.round(
+        townTarget({ ...w.town, goods: w.town.goods + 1, supplied: w.town.supplied + 1 }),
+      ),
       jobs: w.town.jobs,
       goods: Math.round(w.town.goods),
       supplied: Math.round(w.town.supplied),

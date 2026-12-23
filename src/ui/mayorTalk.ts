@@ -1,5 +1,6 @@
 import { effect, signal } from '@preact/signals';
 import type { Snapshot } from '../protocol';
+import { upgradeGoal } from './growth';
 import { an } from '../sim/helpers';
 import { TICKS_PER_DAY } from '../sim/types';
 import type { GuideAction, GuideId } from './guides';
@@ -160,7 +161,7 @@ function ask(t: TownView, tick: number, hello?: string): Said {
       tick,
       keep: true,
       action: 'port',
-      text: `${start}The council has grand plans for ${an(lower(n.name))}, but the harbour authority will not hear of it till the port is a ${n.waiting}. Upgrade it in the Port panel when ${t.name} is big enough.`,
+      text: `${start}The council has grand plans for ${an(lower(n.name))}, but the harbour authority will not hear of it till the port is a ${n.waiting}. ${upgradeGoal(t)?.reason ?? 'See the Port panel.'}`,
     };
   }
   const why = WHY[n.name] ?? `${t.name} would dearly love ${an(lower(n.name))}.`;
@@ -267,7 +268,7 @@ export function mayorStep(
         mood: 'ponder',
         tick,
         action: 'port',
-        text: `Still waiting on the harbour authority, harbourmaster. Once the port is a ${n.waiting}, the ${lower(n.name)} can begin.`,
+        text: `The ${lower(n.name)} needs a ${n.waiting}. ${upgradeGoal(t)?.reason ?? 'See the Port panel.'}`,
       });
       talked();
     }

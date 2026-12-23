@@ -1,5 +1,6 @@
 import type { Snapshot } from '../protocol';
 import { panel, selection, snapshot } from './store';
+import { upgradeGoal } from './growth';
 import { Meter } from './widgets';
 
 // The town's next landmark where the player looks while running the port:
@@ -31,6 +32,26 @@ export function goalCount(n: NextLandmark): string {
 export function TownGoalCard() {
   const s = snapshot.value;
   const n = workingTowards(s);
+  const upgrade = upgradeGoal(s?.town);
+  if (upgrade)
+    return (
+      <div class="card town-goal">
+        <strong>
+          {upgrade.name} · {upgrade.label} people
+        </strong>
+        <Meter value={upgrade.progress} tone="ok" />
+        <p>{upgrade.reason}</p>
+        <button
+          class="link"
+          onClick={() => {
+            panel.value = null;
+            selection.value = { type: 'town' };
+          }}
+        >
+          See growth projections ›
+        </button>
+      </div>
+    );
   if (!s?.town || !n) return null;
   const held = heldBack(s);
   return (

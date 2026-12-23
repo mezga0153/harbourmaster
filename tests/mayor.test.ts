@@ -136,3 +136,28 @@ describe('Mayor Bramblewick', () => {
     expect(said[1].mood).toBe('worry');
   });
 });
+
+describe('The town between milestones', () => {
+  it('distinguishes trade, homes, time, upgrade and an active goal', async () => {
+    const { upgradeGoal } = await import('../src/ui/growth');
+    const { workingTowards } = await import('../src/ui/TownGoal');
+    const hospital: Next = { ...ICE, name: 'Hospital', waiting: 'Container Port', need: 40 };
+    const t = town(hospital, { population: 1328, homes: 5530, cap: 12800, target: 5270 });
+    const s = { town: t } as Snapshot;
+    expect(workingTowards(s)).toBeNull();
+    expect(upgradeGoal(t)).toMatchObject({ label: '1,328 / 10,000', gap: 4730 });
+    expect(mayorStep(null, t, 85000).say[0].text).toContain('4,730');
+    t.target = 11100;
+    expect(upgradeGoal(t)?.reason).toContain('build more homes');
+    t.homes = 11500;
+    expect(upgradeGoal(t)?.reason).toContain('move in');
+    t.cap = 8000;
+    expect(upgradeGoal(t)?.reason).toContain('landmark');
+    t.cap = 12800;
+    t.population = 10000;
+    expect(upgradeGoal(t)?.reason).toContain('fee');
+    hospital.waiting = undefined;
+    expect(upgradeGoal(t)).toBeNull();
+    expect(workingTowards(s)?.name).toBe('Hospital');
+  });
+});
