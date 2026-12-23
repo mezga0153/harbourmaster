@@ -109,7 +109,7 @@ import { sidingCars, sidingTrouble, sidingsOpen, sidingsShutWhy, trainAt } from 
 import { loadingTrack, portCrossing, sidings, trackWagons } from '../rules/rails';
 import { gantriesOn, railGantries, railGantryView } from './railGantry';
 import { bySiding, yardsBeside } from './cargo/wagons';
-import { dest, holdsView } from './cargo/customs';
+import { dest, holdsView, readyIn } from './cargo/customs';
 import { placeOf } from '../designations';
 import { AHEAD_CELLS, AHEAD_TILES } from '../../protocol/views';
 import { forkCells } from './workforce/forkCells';
@@ -839,7 +839,11 @@ export function cargoStats(w: World): CargoStats {
   for (const b of w.bays.values()) {
     // Storage no truck can reach is a buffer by the cranes.
     if (b.noAccess && b.tiles) c.crates.landed += cratesAt(b);
-    else c.crates.ready += cratesAt(b);
+    else {
+      const ready = readyIn(w, b, false);
+      c.crates.ready += ready;
+      c.crates.customs += cratesAt(b) - ready;
+    }
     c.containers.ready += boxesAt(b);
     c.crateExports.stored += cratesAt(b, true);
   }

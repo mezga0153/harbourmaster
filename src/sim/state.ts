@@ -804,7 +804,7 @@ export interface CargoIn {
   landed: number;
   /** Being carried by dockhands, forklifts, reach stackers or tractors. */
   carried: number;
-  /** In a container yard, waiting for customs to clear them. */
+  /** In reachable storage or a container yard, waiting for customs. */
   customs: number;
   /** In storage, ready for a truck to take out. */
   ready: number;
@@ -837,6 +837,8 @@ export interface CargoStats {
 
 /** The cargo counts at one moment, for the statistics charts. */
 export interface CargoSample {
+  /** Older samples count held crates as ready. */
+  splitCustoms?: boolean;
   tick: number;
   cargo: CargoStats;
 }

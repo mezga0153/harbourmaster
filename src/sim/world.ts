@@ -1154,7 +1154,7 @@ export class World {
     if (this.tick % TICKS_PER_DAY === 0) newDay(this);
     // The cargo counts, ten times a day for a week, for the statistics charts.
     if (this.tick % CARGO_EVERY === 0) {
-      this.cargoLog.push({ tick: this.tick, cargo: cargoStats(this) });
+      this.cargoLog.push({ tick: this.tick, cargo: cargoStats(this), splitCustoms: true });
       if (this.cargoLog.length > CARGO_SAMPLES) this.cargoLog.shift();
     }
     spawnBoats(this);

@@ -12,12 +12,12 @@ const kind = signal<'containers' | 'crates'>('containers');
 const opened = signal<string | null>(null);
 
 /** Where cargo coming in goes, in order. */
-const IN: { key: keyof CargoIn; label: string; boxes?: boolean }[] = [
+export const incomingStages: { key: keyof CargoIn; label: string }[] = [
   { key: 'atSea', label: 'At sea, on ships coming in' },
   { key: 'onShips', label: 'On ships alongside' },
   { key: 'landed', label: 'Landed at the quay' },
   { key: 'carried', label: 'Being carried to storage' },
-  { key: 'customs', label: 'Waiting for customs', boxes: true },
+  { key: 'customs', label: 'Waiting for customs' },
   { key: 'ready', label: 'Waiting for a truck' },
   { key: 'onTrucks', label: 'On trucks, going out' },
 ];
@@ -63,10 +63,14 @@ function StageChart({
   label: string;
   word: string;
 }) {
-  if (log.length < 2) {
+  const current =
+    group === 'crates' && (stage === 'ready' || stage === 'customs')
+      ? log.filter((m) => m.splitCustoms)
+      : log;
+  if (current.length < 2) {
     return <p class="muted">Its chart fills in over the next few hours of game time.</p>;
   }
-  const points = log.map((m) => ({
+  const points = current.map((m) => ({
     tick: m.tick,
     value: (m.cargo[group] as unknown as Record<string, number>)[stage] ?? 0,
   }));
@@ -170,7 +174,7 @@ export function StatsPanel() {
   const into = boxes ? c.containers : c.crates;
   const out = boxes ? c.containerExports : c.crateExports;
   const word = boxes ? 'containers' : 'crates';
-  const rowsIn = IN.filter((r) => boxes || !r.boxes);
+  const rowsIn = incomingStages;
   const comingIn = rowsIn.reduce((n, r) => n + into[r.key], 0);
   const goingOut = OUT.reduce((n, r) => n + out[r.key], 0);
   return (
@@ -210,6 +214,12 @@ export function StatsPanel() {
           {comingIn.toLocaleString('en-US')} {word}
         </span>
       </div>
+      {!boxes && s.cargoLog?.some((m) => !m.splitCustoms) && (
+        <p class="muted">
+          Earlier records combined held and ready crates. These two charts start when separate
+          counts became available.
+        </p>
+      )}
       <Stages
         rows={rowsIn}
         counts={into}

@@ -1,3 +1,4 @@
+import { incomingStages } from '../src/ui/Stats';
 import { describe, expect, it } from 'vitest';
 import * as B from '../src/sim/balance';
 import { withCargo, type Cargo } from '../src/sim/cargo';
@@ -74,6 +75,23 @@ describe('Customs and export papers on crates', () => {
     expect(readyIn(world, into, false)).toBe(5);
     expect(holds(world, into, false)).toHaveLength(0);
     expect(cratesOff(world, truckAt(into), into, 0, 8)).toHaveLength(5);
+  });
+
+  it('counts customs separately until clearance, and counts a buffer only once', () => {
+    const { world, into } = port();
+    into.noAccess = false;
+    setDown(world, into, 'fish', 4);
+    setDown(world, into, 'timber', 5);
+    const counts = () => world.snapshot().cargo.crates;
+    const total = () => incomingStages.reduce((n, r) => n + counts()[r.key], 0);
+    expect(counts()).toMatchObject({ ready: 4, customs: 5, landed: 0 });
+    expect(total()).toBe(9);
+    into.noAccess = true;
+    expect(counts()).toMatchObject({ ready: 0, customs: 0, landed: 9 });
+    into.noAccess = false;
+    world.tick += B.CRATE_CUSTOMS_TICKS;
+    expect(counts()).toMatchObject({ ready: 9, customs: 0, landed: 0 });
+    expect(total()).toBe(9);
   });
 
   it('clear the oldest first, and take only those cleared', () => {
