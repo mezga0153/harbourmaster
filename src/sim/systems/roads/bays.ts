@@ -838,6 +838,38 @@ const NO_WAY_OUT =
   'Trucks could drive into it but never out again the way its arrows show: the road they turn out onto leads nowhere, and they never turn about on a road one tile wide. Carry that road on, or join the roads at its ends, so they can drive away';
 
 /** What a lot's spaces have wrong with them, worked out once for each layout of the map; see spaceTrouble. */
+const approaches = new WeakMap<ParkingSpace, number[]>();
+
+/** A failed turn to show alongside the truck inspector's explanation. */
+export function parkingBlock(w: World, lot: ParkingLot) {
+  const flow = lot.flow;
+  if (!flow || !lotTrouble(w, lot)) return;
+  const parked = w.trucks.filter(
+    (t) => t.state === 'parked' && t.park !== undefined && lot.tiles.includes(t.park),
+  );
+  const spaces = lot.spaces.filter((s) => s.ok);
+  const space = spaces.find((s) => parked.some((t) => t.park === s.tiles[0])) ?? spaces[0];
+  const side = space && spaceTrouble(w, space);
+  if (!side) return;
+  const crates = parked.reduce((n, t) => n + (t.boxes ? 0 : t.cargo), 0);
+  const boxes = parked.reduce((n, t) => n + (t.boxes ? t.cargo : 0), 0);
+  return {
+    side,
+    approach: approaches.get(space) ?? [],
+    at: space.ends[side === 'in' ? flow.in : 1 - flow.in],
+    trucks: parked.map((t) => t.id),
+    cargo:
+      [crates && many(crates, 'crates'), boxes && many(boxes, 'containers')]
+        .filter(Boolean)
+        .join(' and ') || 'no cargo',
+  };
+}
+
+/** Count usable spaces independently of occupancy. */
+export function usableSpaces(w: World, lot: ParkingLot): number {
+  return lotTrouble(w, lot) ? 0 : lot.spaces.filter((s) => s.ok && !spaceTrouble(w, s)).length;
+}
+
 const spaceTroubles = new WeakMap<ParkingSpace, 'in' | 'out' | null>();
 
 /**
@@ -853,7 +885,8 @@ export function spaceTrouble(w: World, space: ParkingSpace): 'in' | 'out' | null
   let trouble: 'in' | 'out' | null = null;
   if (flow) {
     const m = w.map;
-    if (!intoSpace(w, arrival(w, space.tiles[0]).tile, space, -1)) trouble = 'in';
+    const approach = intoSpace(w, arrival(w, space.tiles[0]).tile, space, -1);
+    if (!approach) trouble = 'in';
     else {
       // Out onto the road on the out side, going on the way the lot runs,
       // as parkCost lets it: never back round the hairpin.
@@ -864,7 +897,10 @@ export function spaceTrouble(w: World, space: ParkingSpace): 'in' | 'out' | null
       const base = laneCost(w, truckCost(m));
       const cost: CostFn = (i, f) => (f === end && i === hairpin ? Infinity : base(i, f));
       const exits = hasHighway(m) ? highwayOuts(m) : [m.entry];
-      if (!exits.some((e) => w.drivePath(end, last, e, cost))) trouble = 'out';
+      if (!exits.some((e) => w.drivePath(end, last, e, cost))) {
+        trouble = 'out';
+        approaches.set(space, approach.path.slice(0, -1));
+      }
     }
   }
   spaceTroubles.set(space, trouble);

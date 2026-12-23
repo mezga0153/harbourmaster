@@ -148,6 +148,14 @@ function handle(cmd: Command): void {
   if (cmd.type === 'newGame' || cmd.type === 'importSave' || cmd.type === 'loadSave') {
     return begin(cmd);
   }
+  if (cmd.type === 'previewParking') {
+    ctx.postMessage({
+      type: 'parkingPreview',
+      request: cmd.request,
+      note: world.previewParking(cmd.plan),
+    });
+    return;
+  }
   if (cmd.type === 'save') {
     save(true, cmd.quiet);
   } else if (cmd.type === 'exportSave') {

@@ -295,9 +295,20 @@ function ParkingInfo({ lot, onClose: close }: { lot: Lot; onClose: () => void })
         <dd>
           {lot.used} / {lot.spaces}
         </dd>
+        <dt>Usable spaces</dt>
+        <dd>{lot.usable ?? lot.spaces}</dd>
         <dt>Takes</dt>
         <dd>{lot.wide ? 'Any truck' : 'Small trucks only: big trucks need two tiles'}</dd>
       </dl>
+      {lot.blocked && (
+        <p class="note bad">
+          {lot.blocked.side === 'out'
+            ? 'Blue shows the approach. Red marks the blocked exit.'
+            : 'Red marks the blocked approach.'}{' '}
+          {lot.blocked.trucks.length > 0 &&
+            `${many(lot.blocked.trucks.length, 'trucks')} stuck here with ${lot.blocked.cargo}.`}
+        </p>
+      )}
       {lot.why ? <Why topic="trucks">Not in use: {lot.why}.</Why> : null}
     </aside>
   );

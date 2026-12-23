@@ -8,7 +8,12 @@ import type { PilotId } from '../sim/systems/boats/pilots';
 import type { BuildKind, MachineKind, StoreKind } from '../sim/types';
 import type { Snapshot } from './views';
 
+export interface ParkingPlan {
+  tool: 'road' | 'portRoad' | 'oneWay' | 'parking';
+  tiles: number[];
+}
 export type Command =
+  | { type: 'previewParking'; plan: ParkingPlan; request: number }
   | { type: 'build'; kind: BuildKind; tiles: number[]; facing?: number }
   | { type: 'bulldoze'; tiles: number[] }
   /** Mark port road and quay tiles for port machines only, or clear the mark. */
@@ -116,6 +121,7 @@ export interface UnreadSave {
 }
 
 export type WorkerMessage =
+  | { type: 'parkingPreview'; request: number; note: string }
   | { type: 'init'; map: MapData; seed: number }
   | {
       type: 'frame';

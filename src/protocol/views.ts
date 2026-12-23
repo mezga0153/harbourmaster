@@ -290,7 +290,15 @@ export interface ContractView {
    * Shippers: what stops its trucks working, in the player's words; `bad`
    * when they cannot come or unload at all (a red mark on the map too).
    */
-  trouble?: { text: string; bad: boolean };
+  trouble?: {
+    text: string;
+    bad: boolean;
+    kind?: 'parking' | 'storage' | 'reach' | 'ships' | 'full';
+    target?: { type: 'parking' | 'bay' | 'yard'; idx: number };
+  };
+  /** Total loaded on the last sailing of this line, across shippers. */
+  lastCall?: { tick: number; exports: number };
+  loading?: number;
 }
 
 export interface OfferView {
@@ -439,6 +447,8 @@ export interface YardView {
 }
 
 export interface ParkingView {
+  usable?: number;
+  blocked?: { side: 'in' | 'out'; approach: number[]; at: number; trucks: number[]; cargo: string };
   tiles: number[];
   /** Its designation: P1, P2… */
   name: string;

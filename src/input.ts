@@ -6,7 +6,7 @@ import { previewFor } from './preview';
 import { landView } from './preview/land';
 import { markingOn, storingOn } from './preview/marks';
 import { nextGateWay } from './preview/roads';
-import type { Command } from './protocol';
+import type { Command, ParkingPlan } from './protocol';
 import type { Renderer } from './render/renderer';
 import * as B from './sim/balance';
 import { plotError, plotPrice, seaPlot } from './sim/land';
@@ -198,6 +198,46 @@ export class Input {
     });
   }
 
+  /** Cache the latest footprint until a tile or plot changes. Coalesce fast drags. */
+  private parkingKey = '';
+  private parkingNote = '';
+  private parkingRequest = 0;
+  private parkingTimer?: ReturnType<typeof setTimeout>;
+  private parkingBase?: string;
+
+  invalidateParking() {
+    this.parkingKey = '';
+    this.parkingNote = '';
+    this.parkingRequest++;
+    clearTimeout(this.parkingTimer);
+    if (this.hovered !== null) this.refreshPreview(this.hovered);
+  }
+
+  parkingResult(request: number, note: string) {
+    if (request !== this.parkingRequest) return;
+    this.parkingNote = note;
+    const p = preview.peek();
+    if (p && note)
+      preview.value = { ...p, note: [this.parkingBase, note].filter(Boolean).join(' · ') };
+  }
+
+  private planParking(plan: ParkingPlan | null, base?: string): string | undefined {
+    const key = plan ? plan.tool + ':' + plan.tiles.join(',') : '';
+    this.parkingBase = base;
+    if (this.parkingKey !== key) {
+      clearTimeout(this.parkingTimer);
+      this.parkingKey = key;
+      this.parkingNote = '';
+      const request = ++this.parkingRequest;
+      if (plan)
+        this.parkingTimer = setTimeout(
+          () => this.send({ type: 'previewParking', request, plan }),
+          45,
+        );
+    }
+    return this.parkingNote ? [base, this.parkingNote].filter(Boolean).join(' · ') : base;
+  }
+
   /** Show what the tool in hand would do at `i`, over the map and in the tip. */
   private refreshPreview(i: number | null): void {
     const map = this.getMap();
@@ -212,7 +252,15 @@ export class Input {
     o.setHints(map, 'tool', r.hints);
     o.setGhosts(map, r.ghosts.tiles, r.ghosts.ok);
     o.setArrow(map, r.arrow?.at ?? null, r.arrow?.facing ?? 0, r.arrow?.tiles);
-    preview.value = r.preview;
+    const p = r.preview;
+    const plan =
+      p?.count &&
+      (t === 'parking' ||
+        ((t === 'road' || t === 'portRoad' || t === 'oneWay') && snapshot.peek()?.parking.length))
+        ? ({ tool: t, tiles } as ParkingPlan)
+        : null;
+    const note = this.planParking(plan, p?.note);
+    preview.value = p ? { ...p, note } : null;
   }
 
   private sendRoad(map: GameMap, t: RoadTool, tiles: number[]): void {

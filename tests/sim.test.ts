@@ -1641,7 +1641,25 @@ describe('Buildings', () => {
       company: 'Test',
     } as never);
     expect(truckWhy(world, world.trucks[0])).toMatch(/^Stuck in parking/);
+    const blocked = world.snapshot().parking[0].blocked!;
+    expect(blocked.side).toBe('out');
+    expect(blocked.approach.length).toBeGreaterThan(0);
+    expect(blocked.cargo).toBe('6 crates');
     world.trucks = [];
+    const join = [-1, 0, 1, 2].map((d) => m.idx(x + d, r + 5));
+    const cash = world.cash;
+    for (let i = 0; i < 4; i++) {
+      const before = m.orient[lot[0]];
+      expect(world.previewParking({ tool: 'oneWay', tiles: [lot[0]] })).toContain('0 → 0');
+      expect(m.orient[lot[0]]).toBe(before);
+      world.command({ type: 'oneWay', tiles: [lot[0]], on: true });
+      expect(world.snapshot().parking[0].usable).toBe(0);
+    }
+    const grid = m.build.slice();
+    const predicted = world.previewParking({ tool: 'road', tiles: join });
+    expect(m.build).toEqual(grid);
+    expect(world.cash).toBe(cash);
+    expect(why()).toMatch(/never out again/);
     // The spurs joined at their far ends: trucks drive in and out.
     world.command({
       type: 'build',
@@ -1649,6 +1667,9 @@ describe('Buildings', () => {
       tiles: [-1, 0, 1, 2].map((d) => m.idx(x + d, r + 5)),
     });
     expect(why()).toBeNull();
+    const repaired = world.snapshot().parking[0];
+    expect(predicted).toContain(`0 → ${repaired.usable}`);
+    expect(repaired.blocked).toBeUndefined();
     expect(freeParking(world, null, true)).not.toBeNull();
   });
 

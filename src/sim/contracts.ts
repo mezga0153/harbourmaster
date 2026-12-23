@@ -119,6 +119,7 @@ export function shipperDailyValue(t: ShipperTerms): number {
 }
 
 export interface Contract {
+  lastCall?: { tick: number; exports: number };
   id: number;
   terms: Terms;
   /** Paid to sign; sets the breach penalty and the fee for ending early. */

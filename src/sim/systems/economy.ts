@@ -607,6 +607,7 @@ export function judgeVisit(w: World, b: Boat, gaveUp: boolean): void {
 
   const c = w.contracts.find((x) => x.id === b.contractId);
   if (!c) return;
+  c.lastCall = { tick: w.tick, exports: outAboard(b) };
   const delta = visitMood(w, b) - (gaveUp ? B.GAVE_UP_PENALTY : 0);
   // Good visits lift it to 100 at most; above that (set so by hand) it
   // only comes down.

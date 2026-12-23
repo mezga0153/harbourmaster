@@ -185,6 +185,7 @@ setReportHooks({
 });
 
 function handle(msg: WorkerMessage): void {
+  if (msg.type === 'parkingPreview') return input.parkingResult(msg.request, msg.note);
   if (msg.type === 'dump' || msg.type === 'debugView') return;
   if (msg.type === 'autosave' || msg.type === 'refused' || msg.type === 'saved') return;
   if (msg.type === 'unreadable') return;
@@ -204,6 +205,7 @@ function handle(msg: WorkerMessage): void {
     logInit();
     selection.value = null;
     renderer.setMap(map);
+    input.invalidateParking();
     showLand();
     if (urlView?.seed === msg.seed) applyView(renderer.cam, urlView);
     urlView = null;
@@ -235,6 +237,7 @@ function handle(msg: WorkerMessage): void {
   if (msg.tiles.length > 0) overlays.onTiles();
   renderer.applySnapshot(msg.snapshot);
   snapshot.value = msg.snapshot;
+  if (msg.tiles.length || msg.plots) input.invalidateParking();
   readingPause.observed(msg.snapshot.speed);
   advice.value = msg.snapshot.learning.seenTips.filter(
     (id) => !msg.snapshot.learning.readTips.includes(id),

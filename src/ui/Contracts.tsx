@@ -4,6 +4,7 @@ import type { Capacity, ContractView, OfferView, Snapshot } from '../protocol';
 import { C } from '../render/palette';
 import * as B from '../sim/balance';
 import {
+  isIce,
   fisheryDailyCrates,
   fisheryDailyValue,
   railDailyValue,
@@ -49,6 +50,8 @@ import {
   volume,
 } from './contractList';
 import {
+  selection,
+  tool,
   contractFocus,
   contractsTab,
   openContract,
@@ -543,6 +546,25 @@ function Row({
   );
 }
 
+export function sailingSummary(c: ContractView, s: Snapshot): string {
+  if (c.terms.kind !== 'shipper') return '';
+  const vessel = isIce(c.terms) ? 'smack' : c.terms.cargo === 'container' ? 'feeder' : 'coaster';
+  const lines = s.contracts.filter((l) => l.terms.kind === 'fishery' && l.terms.vessel === vessel);
+  const kind = vessel === 'smack' ? 'fishing boat' : vessel;
+  if (!lines.length) return `No ${kind} line signed. Open Offers to find one.`;
+  const next = lines.reduce((a, b) => (a.nextIn <= b.nextIn ? a : b));
+  const last = lines
+    .filter((l) => l.lastCall)
+    .sort((a, b) => b.lastCall!.tick - a.lastCall!.tick)[0];
+  const loading = lines.reduce((n, l) => n + (l.loading ?? 0), 0);
+  const what =
+    vessel === 'smack' ? 'Ice crates' : vessel === 'feeder' ? 'Containers' : 'Export crates';
+  return (
+    `Next ${kind} · ${next.terms.name} ${next.nextIn <= 0 ? 'due now' : 'in ' + span(next.nextIn / TICKS_PER_DAY)}. ${what} loaded at berth across all shippers · ${loading}.` +
+    (last ? ` Last sailing · ${last.terms.name} took ${last.lastCall!.exports}.` : '')
+  );
+}
+
 function SignedRow({
   c,
   state,
@@ -611,6 +633,37 @@ function SignedRow({
       right={<span class={`pill ${state}`}>{HEALTH_LABEL[state]}</span>}
     >
       <Facts rows={rows} />
+      {t.kind === 'shipper' && snapshot.value && (
+        <p class="hint">{sailingSummary(c, snapshot.value)}</p>
+      )}
+      {c.trouble?.kind === 'ships' && t.kind === 'shipper' && (
+        <button
+          class="btn sm"
+          onClick={() => {
+            offerFilter.value = {
+              ...OFFER_DEFAULT,
+              kind: t.cargo === 'container' ? 'feeder' : 'line',
+            };
+            contractsTab.value = 'offers';
+          }}
+        >
+          Find a shipping line
+        </button>
+      )}
+      {c.trouble?.target && (
+        <button
+          class="btn sm"
+          onClick={() => {
+            const target = c.trouble!.target!;
+            tool.value = 'select';
+            panel.value = null;
+            selection.value = target;
+            actions.focusTile(target.idx);
+          }}
+        >
+          Show blockage
+        </button>
+      )}
       {t.kind === 'fishery' && (
         <div class="mood" title={`Walks out at 0 and claims ${money(c.breach)}`}>
           <span class="field-label">Relationship</span>

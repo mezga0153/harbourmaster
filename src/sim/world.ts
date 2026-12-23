@@ -15,6 +15,7 @@ import type {
 } from './state';
 import { fromOld, type OldCrates } from './systems/cargo/places';
 import type {
+  ParkingPlan,
   Capacity,
   CargoSample,
   Command,
@@ -129,7 +130,15 @@ import {
 } from './systems/workforce/dockhands';
 import { spawnShipments } from './systems/cargo/exports';
 import { putBox, shutStore, yardCells } from './systems/cargo/stores';
-import { addBay, addKerb, crossesRails, faceRoads, lots, parkUp } from './systems/roads/bays';
+import {
+  addBay,
+  addKerb,
+  crossesRails,
+  faceRoads,
+  lots,
+  parkUp,
+  usableSpaces,
+} from './systems/roads/bays';
 import { nameBays } from './designations';
 import { noteTiles } from './systems/roads/traffic';
 import { spawnTrucks, steerPoints, updateTruck } from './systems/roads/trucks';
@@ -1006,6 +1015,60 @@ export class World {
     this.craneStackCache = null;
     this.crateTileCache = null;
     this.lineUpCache = null;
+  }
+
+  /** Try the actual build against a private grid, with its own path caches.
+   * Report capacity even for unfinished lots. Never reserve a truck or spend live cash. */
+  previewParking({ tool, tiles }: ParkingPlan): string {
+    const m = this.map;
+    const map = new GameMap(m.w, m.h, m.limit);
+    for (const key of [
+      'terrain',
+      'depth',
+      'ocean',
+      'deco',
+      'build',
+      'orient',
+      'store',
+      'plots',
+    ] as const)
+      map[key].set(m[key]);
+    map.entry = m.entry;
+    const trial = new World(this.seed, map, new Rng(this.seed));
+    trial.tier = this.tier;
+    trial.cash = Infinity;
+    trial.bays = structuredClone(this.bays);
+    trial.yards = structuredClone(this.yards);
+    trial.lotNames = new Map(this.lotNames);
+    // Reuse cached routes from the current layout when available.
+    const base = this.lotsCache ? this : trial;
+    const before = lots(base).map((l) => ({ lot: l, n: usableSpaces(base, l) }));
+    trial.command(
+      tool === 'oneWay' ? { type: tool, tiles, on: true } : { type: 'build', kind: tool, tiles },
+    );
+    const touched = new Set(tiles);
+    const notes: string[] = [];
+    for (const lot of lots(trial)) {
+      const was = before
+        .filter((b) => lot.tiles.includes(b.lot.tiles[0]))
+        .reduce((n, b) => n + b.n, 0);
+      const now = usableSpaces(trial, lot);
+      const nearby = lot.tiles.some((i) =>
+        [
+          i,
+          i - 1,
+          i + 1,
+          i - m.w,
+          i + m.w,
+          i - m.w - 1,
+          i - m.w + 1,
+          i + m.w - 1,
+          i + m.w + 1,
+        ].some((k) => touched.has(k)),
+      );
+      if (was !== now || nearby) notes.push(`${lot.name} usable spaces ${was} → ${now}`);
+    }
+    return notes.join(' · ');
   }
 
   command(cmd: Command): void {

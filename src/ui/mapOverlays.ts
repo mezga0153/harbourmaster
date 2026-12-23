@@ -154,7 +154,13 @@ export function wireOverlays(renderer: Renderer, getMap: () => GameMap | null): 
       ];
     } else if (s?.type === 'parking' && snap) {
       const lot = snap.parking.find((l) => l.tiles.includes(s.idx));
-      if (lot) hints = [{ kind: lot.why ? 'zone' : 'good', tiles: lot.tiles }];
+      if (lot?.blocked)
+        hints = [
+          { kind: 'reach', tiles: lot.blocked.approach },
+          { kind: 'spot', tiles: lot.tiles },
+          { kind: 'zone', tiles: [lot.blocked.at] },
+        ];
+      else if (lot) hints = [{ kind: lot.why ? 'zone' : 'good', tiles: lot.tiles }];
     } else if (s?.type === 'office' && snap) {
       hints = [
         { kind: 'good', tiles: snap.docks.inUse },
@@ -201,6 +207,9 @@ export function wireOverlays(renderer: Renderer, getMap: () => GameMap | null): 
       showChannels();
       showDepths();
     },
-    onSnapshot: showPlots,
+    onSnapshot() {
+      showPlots();
+      if (selection.peek()?.type === 'parking') showGround();
+    },
   };
 }

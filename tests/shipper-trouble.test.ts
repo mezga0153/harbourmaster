@@ -1,3 +1,4 @@
+import { sailingSummary } from '../src/ui/Contracts';
 import { describe, expect, it } from 'vitest';
 import { Build } from '../src/sim/types';
 import { shipperTrouble } from '../src/sim/systems/cargo/shipperTrouble';
@@ -19,6 +20,20 @@ const marksFor = (world: Any) =>
   world.snapshot().problems.filter((p: Any) => p.text.startsWith('Test Cannery'));
 
 describe("Shippers' trouble", () => {
+  it('shows only compatible sailings and their actual last load', () => {
+    const { world, cannery } = port();
+    const snap = world.snapshot();
+    const line = snap.contracts.find((c: Any) => c.terms.vessel === 'coaster');
+    line.lastCall = { tick: world.tick, exports: 12 };
+    line.nextIn = 0;
+    expect(sailingSummary(cannery, snap)).toContain('took 12');
+    expect(
+      sailingSummary({ ...cannery, terms: { ...cannery.terms, goods: 'ice' } }, snap),
+    ).not.toContain('took 12');
+    snap.contracts = snap.contracts.filter((c: Any) => c.terms.vessel !== 'coaster');
+    expect(sailingSummary(cannery, snap)).toContain('No coaster');
+  });
+
   it('says nothing when everything is built', () => {
     const { world, cannery } = port();
     expect(shipperTrouble(world, cannery)).toBeNull();

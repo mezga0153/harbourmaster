@@ -1,3 +1,4 @@
+import { needsWideSpace } from '../rules/parking';
 // What the view sees of the game each frame (see protocol/views.ts): the
 // snapshot, and the words that explain why a boat, worker, truck, crane or
 // berth is held up.
@@ -120,6 +121,8 @@ import {
   inQueue,
   lotTrouble,
   lots,
+  parkingBlock,
+  usableSpaces,
   oneWayLane,
   queueRoom,
   spaceAt,
@@ -752,7 +755,52 @@ function shipperMarks(w: World, out: ProblemView[]): Set<number> {
 /** What holds a shipper's trucks up, for its contract card. */
 function troubleView(w: World, c: Contract, customs: boolean): ContractView['trouble'] {
   const t = shipperTrouble(w, c);
-  if (t) return { text: `${t.text}.`, bad: t.bad };
+  if (t && c.terms.kind === 'shipper') {
+    const terms = c.terms;
+    if (t.kind === 'parking') {
+      const blocked = lots(w).filter(
+        (l) =>
+          l.outside &&
+          (!needsWideSpace(terms.capacity, terms.cargo === 'container') || l.wide) &&
+          lotTrouble(w, l),
+      );
+      const lot =
+        blocked.find((l) =>
+          w.trucks.some(
+            (k) => k.contractId === c.id && k.park !== undefined && l.tiles.includes(k.park),
+          ),
+        ) ?? blocked[0];
+      if (lot) {
+        const problem = parkingBlock(w, lot);
+        const reason = problem
+          ? problem.side === 'out'
+            ? 'has no exit'
+            : 'has no approach'
+          : 'is out of use';
+        const held = problem?.trucks.length
+          ? ` · ${many(problem.trucks.length, 'trucks')} stuck with ${problem.cargo}`
+          : '';
+        return {
+          kind: t.kind,
+          bad: t.bad,
+          text: `${lot.name} ${reason}${held}.`,
+          target: { type: 'parking', idx: lot.tiles[0] },
+        };
+      }
+    }
+    const boxes = terms.cargo === 'container';
+    const idx =
+      t.stores?.[0] ??
+      (t.kind === 'ships' || t.kind === 'full'
+        ? [...(boxes ? w.yards : w.bays).values()].find((b) => b.outgoing && b.tiles)?.idx
+        : undefined);
+    return {
+      kind: t.kind,
+      text: `${t.text}.`,
+      bad: t.bad,
+      target: idx === undefined ? undefined : { type: boxes ? 'yard' : 'bay', idx },
+    };
+  }
   if (c.terms.kind === 'rail' && !c.terms.bulk) {
     const need = trainWagons(c.terms);
     const worked = sidings(w.map).filter((s) => yardsBeside(w, s).length > 0);
@@ -1158,6 +1206,13 @@ export function buildSnapshot(w: World): Snapshot {
     ),
     waiting: w.boats.filter((b) => b.contractId === c.id && b.state === 'anchored').length,
     nextIn: c.terms.kind !== 'haulier' ? Math.max(0, c.nextBoatTick - w.tick) : -1,
+    lastCall: c.lastCall,
+    loading:
+      c.terms.kind === 'fishery'
+        ? w.boats
+            .filter((b) => b.contractId === c.id && b.state === 'moored')
+            .reduce((n, b) => n + outAboard(b), 0)
+        : undefined,
     trouble: troubleView(w, c, customs),
   }));
   const cap = capacity(w);
@@ -1227,6 +1282,8 @@ export function buildSnapshot(w: World): Snapshot {
         spaces: lot.spaces.length,
         used: w.trucks.filter((t) => t.park !== undefined && keys.has(t.park)).length,
         why: lotTrouble(w, lot),
+        usable: usableSpaces(w, lot),
+        blocked: parkingBlock(w, lot),
       };
     }),
     piles: [...w.piles.values(), ...kerbs].map((p) => ({
