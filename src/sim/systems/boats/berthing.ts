@@ -772,7 +772,8 @@ export function pickTile(w: World, c: Crane): number {
  * How many boats of this draft could moor at once, ignoring current
  * traffic; with `unloadable`, only where they could be unloaded: by hand
  * (see handsReach; with `crew`, only where those dockhands can get to) or
- * by a jib crane with crate storage beside it.
+ * by a jib crane with crate storage beside it. Counted once, until the port
+ * changes: the view asks for every boat at anchor, every frame.
  */
 export function berthCount(
   w: World,
@@ -780,6 +781,24 @@ export function berthCount(
   wide = false,
   needCrane = false,
   unloadable = false,
+  crew?: Set<number>,
+): number {
+  const parts = crew ? [...crew].sort((a, b) => a - b).join() : 'any';
+  const key = `${draft} ${wide} ${needCrane} ${unloadable} ${parts}`;
+  let n = w.berthCounts.get(key);
+  if (n === undefined) {
+    n = countBerths(w, draft, wide, needCrane, unloadable, crew);
+    w.berthCounts.set(key, n);
+  }
+  return n;
+}
+
+function countBerths(
+  w: World,
+  draft: number,
+  wide: boolean,
+  needCrane: boolean,
+  unloadable: boolean,
   crew?: Set<number>,
 ): number {
   const m = w.map;

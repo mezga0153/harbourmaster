@@ -507,6 +507,8 @@ export class World {
   capacityCache: Capacity | null = null;
   /** Dock groups and the coordinated tiles; cleared when the map changes. Not saved. */
   dockCache: ReturnType<typeof docks> | null = null;
+  /** How many boats could moor at once, by what was asked; see berthCount. Cleared when the port changes. Not saved. */
+  berthCounts = new Map<string, number>();
   /** Tiles dockhands can walk to a truck bay or crate storage from; see landingReach. Not saved. */
   landingCache: Uint8Array | null = null;
   /** Which walkable stretch each tile is in, for dockhands; see walkParts. Not saved. */
@@ -951,6 +953,7 @@ export class World {
   forget(): void {
     this.capacityCache = null;
     this.dockCache = null;
+    this.berthCounts.clear();
     this.landingCache = null;
     this.partsCache = null;
     this.gateCache = null;

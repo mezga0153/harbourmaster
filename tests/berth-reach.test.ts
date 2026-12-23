@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as B from '../src/sim/balance';
 import { placementError } from '../src/sim/rules';
 import { Build, TICKS_PER_DAY } from '../src/sim/types';
@@ -86,5 +86,24 @@ describe('Berths nothing can unload at', () => {
     const anchored = world.boats.find((b) => b.state === 'anchored');
     expect(anchored).toBeDefined();
     expect(boatWhy(world, anchored!)).toMatch(/could be unloaded at/);
+  });
+
+  it('counts berths once for the same question, and afresh once the port changes', () => {
+    const world = World.create(7, 96);
+    world.cash = 100_000;
+    const m = world.map;
+    const before = berthCount(world, B.BOAT_DRAFT);
+    const scan = vi.spyOn(m, 'neighbors4');
+    expect(berthCount(world, B.BOAT_DRAFT)).toBe(before);
+    expect(scan).not.toHaveBeenCalled();
+    // Another draft is another question.
+    berthCount(world, B.COASTER_DRAFT, true);
+    expect(scan).toHaveBeenCalled();
+    scan.mockRestore();
+    const jetty = loneJetty(world);
+    const more = berthCount(world, B.BOAT_DRAFT);
+    expect(more).toBeGreaterThan(before);
+    world.command({ type: 'bulldoze', tiles: [jetty] });
+    expect(berthCount(world, B.BOAT_DRAFT)).toBe(before);
   });
 });
