@@ -50,7 +50,7 @@ import { byHand, cratesFor } from '../truckLoading';
 import { drivable, nearCrane } from '../../rules/placement';
 import { railSpot, railYard } from '../railGantry';
 import { cargoOf } from '../../cargo';
-import { longShip } from '../../helpers';
+import { longShip, many } from '../../helpers';
 
 /** A heap on the quay, or storage, being collected from: exports from container yards too. */
 export function stock(w: World, i: number): Bay | undefined {
@@ -68,7 +68,11 @@ export function tidyPile(w: World, i: number): void {
 export function removePile(w: World, i: number): void {
   const pile = w.piles.get(i);
   if (pile && cratesAt(pile) > 0) {
-    message(w, `${cratesAt(pile)} crates waiting on the quay were lost.`, 'bad');
+    message(
+      w,
+      `${many(cratesAt(pile), 'crates')} waiting on the quay ${cratesAt(pile) === 1 ? 'was' : 'were'} lost.`,
+      'bad',
+    );
   }
   w.piles.delete(i);
 }

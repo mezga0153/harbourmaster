@@ -163,6 +163,21 @@ export function longShip(b: { vessel: string }): boolean {
   return b.vessel === 'feeder' || b.vessel === 'bulker';
 }
 
+/** `name` with its article: "a cannery", "an ice house". */
+export function an(name: string): string {
+  return `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`;
+}
+
+/** The same to start a sentence with: "An Old Cod Partnership boat". */
+export function An(name: string): string {
+  return `A${an(name).slice(1)}`;
+}
+
+/** `n` of `what`, given as more than one: "3 crates of fish", but "1 crate of fish". */
+export function many(n: number, what: string): string {
+  return `${n} ${n === 1 ? what.replace(/^(\w+)s\b/, '$1') : what}`;
+}
+
 /** A boat in words: "feeder ship", "bulk carrier", "coaster", "boat". */
 export function vesselName(b: { vessel: string }): string {
   return b.vessel === 'feeder'

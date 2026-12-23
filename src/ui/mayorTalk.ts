@@ -1,5 +1,6 @@
 import { effect, signal } from '@preact/signals';
 import type { Snapshot } from '../protocol';
+import { an } from '../sim/helpers';
 import { TICKS_PER_DAY } from '../sim/types';
 import type { GuideAction, GuideId } from './guides';
 import { gameplay } from './prefs';
@@ -159,10 +160,10 @@ function ask(t: TownView, tick: number, hello?: string): Said {
       tick,
       keep: true,
       action: 'port',
-      text: `${start}The council has grand plans for a ${lower(n.name)}, but the harbour authority will not hear of it till the port is a ${n.waiting}. Upgrade it in the Port panel when ${t.name} is big enough.`,
+      text: `${start}The council has grand plans for ${an(lower(n.name))}, but the harbour authority will not hear of it till the port is a ${n.waiting}. Upgrade it in the Port panel when ${t.name} is big enough.`,
     };
   }
-  const why = WHY[n.name] ?? `${t.name} would dearly love a ${lower(n.name)}.`;
+  const why = WHY[n.name] ?? `${t.name} would dearly love ${an(lower(n.name))}.`;
   return {
     mood: 'hope',
     tick,

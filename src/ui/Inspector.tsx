@@ -1,4 +1,5 @@
 import type { BoatVisit, Snapshot } from '../protocol';
+import { many } from '../sim/helpers';
 import * as B from '../sim/balance';
 import { isMachineKind, MACHINES } from '../sim/machines';
 import { MACHINE_TIER } from '../sim/tiers';
@@ -419,7 +420,7 @@ function CraneInfo({ crane: c, onClose: close }: { crane: Crane; onClose: () => 
         {c.kind === 'jib' && c.stack > 0 && (
           <>
             <dt>Left at its feet</dt>
-            <dd>{c.stack} crates, for the forklifts</dd>
+            <dd>{many(c.stack, 'crates')}, for the forklifts</dd>
           </>
         )}
         {c.out > 0 && (
@@ -608,9 +609,11 @@ function VisitDetails({ visit: v, onSail }: { visit: BoatVisit; onSail: () => vo
               {v.unloaded && (
                 <span class="muted">
                   {' '}
-                  · {v.out}
-                  {v.quota !== undefined && v.quota > v.out ? ` of ${v.quota}` : ''} exports on
-                  board
+                  ·{' '}
+                  {v.quota !== undefined && v.quota > v.out
+                    ? `${v.out} of ${many(v.quota, 'exports')}`
+                    : many(v.out, 'exports')}{' '}
+                  on board
                 </span>
               )}
             </dd>

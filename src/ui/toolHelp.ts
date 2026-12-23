@@ -99,7 +99,7 @@ export const TOOL_HELP: Partial<Record<Tool, ToolHelp>> = {
       'Truck access through a gate. Reach stackers or terminal tractors bring containers from the quay cranes.',
   },
   grabCrane: {
-    what: 'Lifts coal, grain and ore out of a bulk carrier into the hopper at its back.',
+    what: 'Lifts coal out of a bulk carrier into the hopper at its back.',
     where: `On a quay edge, quay behind it, in ${B.BULKER_DRAFT} m of water with room for the whole ship.`,
     needs:
       'A harbour office, and a conveyor belt laid away from its hopper, or the hopper fills and it stops.',

@@ -65,6 +65,10 @@ describe('The play log', () => {
       '# days until the bank closes the port.',
     );
     expect(gist('Repaid $1,200 of the loan', [])).toBe('Repaid # of the loan');
+    // The same whichever article the name took.
+    expect(gist('An Old Cod Partnership boat has moored', ['Old Cod Partnership'])).toBe(
+      gist('A Kelp & Sons boat has moored', ['Kelp & Sons']),
+    );
   });
 
   it('takes visits and errors as the game sends them', () => {

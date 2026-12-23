@@ -137,7 +137,7 @@ export const BUILDABLES: Record<BuildKind, Buildable> = {
     code: Build.GrabCrane,
     label: 'Grab crane',
     cost: B.GRAB_CRANE_COST,
-    hint: `Lifts coal, grain and ore out of a bulk carrier's holds, ${B.GRAB_BITE} tonnes a bite, into the hopper at its back. Goes on a quay edge with quay behind it (2 wide), in ${B.BULKER_DRAFT} m of water with room for the ship along the quay. Its hopper empties onto a conveyor belt laid away from it; with none, it fills and the crane stops. $${B.GRAB_RUNNING_COST}/day to run`,
+    hint: `Lifts coal out of a bulk carrier's holds, ${B.GRAB_BITE} tonnes a bite, into the hopper at its back. Goes on a quay edge with quay behind it (2 wide), in ${B.BULKER_DRAFT} m of water with room for the ship along the quay. Its hopper empties onto a conveyor belt laid away from it; with none, it fills and the crane stops. $${B.GRAB_RUNNING_COST}/day to run`,
     drag: false,
   },
   belt: {

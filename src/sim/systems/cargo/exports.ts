@@ -37,6 +37,7 @@ import {
   outCap,
   truckBay,
 } from '../../helpers';
+import { many } from '../../helpers';
 import type { Source } from '../../helpers';
 import { craneSpot, palletTile } from '../yardGantry';
 import type { CostFn } from '../../path';
@@ -498,8 +499,11 @@ export function readyWords(w: World, b: Boat): string {
   // Canned fish still waiting on its papers stays for the next coaster.
   let papers = 0;
   if (b.vessel === 'coaster') for (const s of w.bays.values()) papers += holds(w, s, true).length;
-  const later = papers > 0 ? `; ${papers} crates of canned fish wait on their export papers` : '';
-  return `Ready to sail${out > 0 ? ` with ${out} exports` : ''}${b.holdUp ? why[b.holdUp] : ''}${later}`;
+  const later =
+    papers > 0
+      ? `; ${many(papers, 'crates of canned fish')} ${papers === 1 ? 'waits on its' : 'wait on their'} export papers`
+      : '';
+  return `Ready to sail${out > 0 ? ` with ${many(out, 'exports')}` : ''}${b.holdUp ? why[b.holdUp] : ''}${later}`;
 }
 
 /** What each crate on a crate truck holds, in load order. */

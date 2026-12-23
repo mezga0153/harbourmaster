@@ -128,7 +128,7 @@ import {
   stagingSpace,
 } from './roads/bays';
 import { backingPose, cratesOf, lanePos, laterStops, lengthOf } from './roads/traffic';
-import { vesselName } from '../helpers';
+import { an, many, vesselName } from '../helpers';
 
 /** What a ship coming in to its berth is doing: on its way, or waiting for one in its way to sail. */
 export function arrivingWords(w: World, b: Boat): string {
@@ -975,9 +975,9 @@ export function buildSnapshot(w: World): Snapshot {
               : b.state === 'moored' && b.crates === 0 && b.reserved === 0
                 ? readyWords(w, b)
                 : b.state === 'moored'
-                  ? `Unloading, ${b.crates} ${b.vessel === 'feeder' ? 'containers' : b.bulk ? `tonnes of ${b.bulk}` : 'crates'} left`
+                  ? `Unloading, ${many(b.crates, b.vessel === 'feeder' ? 'containers' : b.bulk ? `tonnes of ${b.bulk}` : 'crates')} left`
                   : 'Heading back out to sea') +
-        (giving ? `, giving way to a ${giving.company} ${kind(giving)}` : '') +
+        (giving ? `, giving way to ${an(giving.company)} ${kind(giving)}` : '') +
         (tugged(w, b) ? ', with a tug alongside' : ''),
       plot: plot && [...plot].flatMap((v, k) => (k % 9 < 2 ? [Math.round(v * 100) / 100] : [])),
       givingWayTo: giving?.id,
@@ -1080,18 +1080,18 @@ export function buildSnapshot(w: World): Snapshot {
           ? t.staged !== undefined && t.state === 'toPark'
             ? `Paperwork done, driving to parking nearer the outgoing storage to wait for a spot`
             : papersInPort(w, t) && t.state === 'toPark'
-              ? `Bringing ${t.cargo} crates of ${cargoName(cargoOf(t.value, 'goods'))} to ship: to parking outside the port, to wait for a spot in the outgoing storage`
+              ? `Bringing ${many(t.cargo, `crates of ${cargoName(cargoOf(t.value, 'goods'))}`)} to ship: to parking outside the port, to wait for a spot in the outgoing storage`
               : w.tick < (t.papers ?? Infinity) || t.state === 'toPark'
-                ? `Bringing ${t.cargo} ${t.boxes ? 'containers' : 'crates'} to ship: paperwork first, parked outside the port`
+                ? `Bringing ${many(t.cargo, t.boxes ? 'containers' : 'crates')} to ship: paperwork first, parked outside the port`
                 : w.outgoingRoom(t)
                   ? `${papersInPort(w, t) ? 'Waiting' : 'Paperwork done, waiting'} for a free spot to unload at the outgoing storage`
                   : `${papersInPort(w, t) ? 'Waiting' : 'Paperwork done, waiting'} for storage with room for its ${t.boxes ? 'containers' : 'crates'}`
           : t.exports && t.state === 'toBay'
-            ? `Bringing ${t.cargo} ${t.boxes ? 'containers' : 'crates'} to ${truckPlace(w, t, 'storage')}, to ship`
+            ? `Bringing ${many(t.cargo, t.boxes ? 'containers' : 'crates')} to ${truckPlace(w, t, 'storage')}, to ship`
             : unloadWaiting(w, t)
               ? 'Waiting for a dockhand or forklift to unload it'
               : t.state === 'delivering'
-                ? `Unloading ${t.cargo} ${t.boxes ? 'containers' : 'crates'} to ship`
+                ? `Unloading ${many(t.cargo, t.boxes ? 'containers' : 'crates')} to ship`
                 : t.state === 'toPark'
                   ? 'Driving to the parking'
                   : t.state === 'parked'
@@ -1101,7 +1101,7 @@ export function buildSnapshot(w: World): Snapshot {
                       : t.state === 'loading'
                         ? `Loading at ${truckPlace(w, t, 'the bay')}, ${t.cargo}/${bedCap(w, t)} ${t.boxes ? 'containers' : 'crates'}${customsHold(w, t)}`
                         : t.state === 'toTown' || t.state === 'unloading'
-                          ? `${t.state === 'toTown' ? 'Delivering' : 'Unloading'} ${t.dropCount} ${t.boxes ? 'containers' : cratesOf(w, t)} at the ${BUSINESSES[w.map.build[t.drop ?? 0]]?.label ?? 'town'} in ${w.town?.name ?? 'town'}${laterStops(w, t)}`
+                          ? `${t.state === 'toTown' ? 'Delivering' : 'Unloading'} ${many(t.dropCount ?? 0, t.boxes ? 'containers' : cratesOf(w, t))} at the ${BUSINESSES[w.map.build[t.drop ?? 0]]?.label ?? 'town'} in ${w.town?.name ?? 'town'}${laterStops(w, t)}`
                           : 'Heading out to the highway',
       variant: t.variant,
       capacity: t.capacity,

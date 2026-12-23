@@ -44,7 +44,7 @@ import { TIERS } from '../tiers';
 import * as B from '../balance';
 import { fisheryDailyCrates, needsCustomsOffice, townTrade, type TownTrade } from '../contracts';
 import { Build } from '../types';
-import { bayRoom } from '../helpers';
+import { an, bayRoom } from '../helpers';
 import { berthCount } from './boats/berthing';
 import { takesExports, takesImports } from './cargo/stores';
 import { holds } from './cargo/customs';
@@ -58,8 +58,7 @@ export function buildTown(w: World, t: Town): void {
   }
   const stage = townStageUp(t, w.map);
   if (stage) {
-    const a = /^[aeiou]/i.test(stage) ? 'an' : 'a';
-    message(w, `${t.name} has grown into ${a} ${stage.toLowerCase()}.`, 'good');
+    message(w, `${t.name} has grown into ${an(stage.toLowerCase())}.`, 'good');
   }
 }
 
@@ -256,7 +255,7 @@ export function openLandmark(w: World, l: Landmark | null): void {
   const later =
     next && w.tier < (next.tier ?? 0) ? `, once the port is a ${TIERS[next.tier ?? 0].name}` : '';
   const then = next
-    ? ` Next it wants a ${next.name.toLowerCase()}: ${next.aim.toLowerCase()}${later}.`
+    ? ` Next it wants ${an(next.name.toLowerCase())}: ${next.aim.toLowerCase()}${later}.`
     : '';
   message(w, `${w.town.name} opens its ${l.name.toLowerCase()}. ${l.opens}.${then}`, 'good');
   // The advisor says what it brings and what comes next.

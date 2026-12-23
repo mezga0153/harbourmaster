@@ -77,7 +77,7 @@ export const TIERS: Tier[] = [
   },
   {
     name: 'Bulk Terminal',
-    blurb: 'Coal, grain and ore on conveyor belts, silos and trains.',
+    blurb: 'Coal by the shipload, on conveyor belts, stockpiles and trains.',
     cost: 80000,
     town: TOWN_STAGES[4].from,
     region: 352_000,

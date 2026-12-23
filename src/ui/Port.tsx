@@ -1,3 +1,4 @@
+import { many } from '../sim/helpers';
 import { TIERS } from '../sim/tiers';
 import type { Actions } from './actions';
 import { money } from './format';
@@ -52,7 +53,7 @@ export function PortPanel({ actions }: { actions: Actions }) {
         <div class="card">
           <div class="card-head">
             <strong>Land</strong>
-            <span class="badge">{land.value.owned} plots</span>
+            <span class="badge">{many(land.value.owned, 'plots')}</span>
           </div>
           <p class="muted">
             The port builds only on plots it owns, buying them one at a time beside its own: the

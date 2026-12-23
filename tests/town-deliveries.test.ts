@@ -165,7 +165,7 @@ describe('Crate trucks', () => {
     expect(deliverInTown(world, t)).toBe(true);
     const words = world.snapshot().entities.find((e: Any) => e.id === t.id)?.activity ?? '';
     expect(words).toMatch(
-      /^Delivering (3 crates of fish at the fish market .*, then timber at the builders' yard|1 crates of timber at the builders' yard .*, then fish at the fish market)$/,
+      /^Delivering (3 crates of fish at the fish market .*, then timber at the builders' yard|1 crate of timber at the builders' yard .*, then fish at the fish market)$/,
     );
   });
 

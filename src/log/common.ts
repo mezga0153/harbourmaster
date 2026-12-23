@@ -73,6 +73,7 @@ export function gist(text: string, names: string[]): string {
   let s = text;
   for (const n of names) if (n.length > 2) s = s.split(n).join('…');
   return s
+    .replace(/\b([Aa])n …/g, '$1 …')
     .replace(/\$?\d[\d,.]*/g, '#')
     .replace(/\s+/g, ' ')
     .trim()

@@ -86,7 +86,16 @@ import {
 } from '../roads';
 import { nextParkWay } from '../rules/parking';
 import type { Bay, Crate } from '../state';
-import { bayCap, bayIncoming, bayRoom, boxesAt, cratesAt, isBoxy, yardPlace } from '../helpers';
+import {
+  bayCap,
+  bayIncoming,
+  bayRoom,
+  boxesAt,
+  cratesAt,
+  isBoxy,
+  many,
+  yardPlace,
+} from '../helpers';
 import { cratesIn, place, slotsOf, stackOf } from './cargo/places';
 import { addCrane } from './cranes';
 import { docks } from './boats/berthing';
@@ -287,7 +296,7 @@ export function buyPlot(w: World, p: number): void {
   moneyAt(w, -price, m.idx((b.x0 + b.x1) >> 1, (b.y0 + b.y1) >> 1));
   message(
     w,
-    `The plot is the port’s to build on: ${ownedPlots(m)} plots owned. The next plot of land costs $${nextPrice(m).toLocaleString('en-US')}.`,
+    `The plot is the port’s to build on: ${many(ownedPlots(m), 'plots')} owned. The next plot of land costs $${nextPrice(m).toLocaleString('en-US')}.`,
     'good',
   );
 }

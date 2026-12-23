@@ -15,7 +15,7 @@ import { message, tip } from '../output';
 import { needsWideSpace, parkingLots } from '../../rules/parking';
 import type { ParkingLot, ParkingSpace } from '../../rules/parking';
 import { takesFrom } from '../cargo/stores';
-import { bayRoom, boxesAt, cratesAt, heldIn } from '../../helpers';
+import { bayRoom, boxesAt, cratesAt, heldIn, many } from '../../helpers';
 import { frontOf } from '../../rules/footprint';
 import { handOn, nameBays, PREFIX } from '../../designations';
 
@@ -571,11 +571,15 @@ export function freeDock(w: World, bay: Bay, pickup = false): number {
 export function removeBay(w: World, i: number): void {
   const bay = w.bays.get(i);
   if (bay?.kerb && cratesAt(bay) > 0) {
-    message(w, `${cratesAt(bay)} crates heaped at the road's end were lost.`, 'bad');
+    message(
+      w,
+      `${many(cratesAt(bay), 'crates')} heaped at the road's end ${cratesAt(bay) === 1 ? 'was' : 'were'} lost.`,
+      'bad',
+    );
   } else if (bay && heldIn(bay) + boxesAt(bay) > 0) {
     message(
       w,
-      `${heldIn(bay)} crates and ${boxesAt(bay)} containers were lost with the truck bay.`,
+      `${many(heldIn(bay), 'crates')} and ${many(boxesAt(bay), 'containers')} were lost with the truck bay.`,
       'bad',
     );
   }

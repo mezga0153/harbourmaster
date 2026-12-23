@@ -12,6 +12,7 @@ import { LANDMARKS, landmarkDue, townCap, townDay } from '../town';
 import { TIERS } from '../tiers';
 import { makeCandidate, paceFactor, traitDef } from '../staff';
 import {
+  An,
   breachPenalty,
   cancelFee,
   craneTicks,
@@ -19,6 +20,7 @@ import {
   FINANCE_DAYS,
   isMachine,
   loadTicks,
+  many,
   outAboard,
   outCap,
 } from '../helpers';
@@ -598,7 +600,7 @@ export function judgeVisit(w: World, b: Boat, gaveUp: boolean): void {
     penalty(w, claim, w.tileOf(b));
     message(
       w,
-      `A ${b.company} ${vesselName(b)} gave up and left with ${b.crates} ${b.vessel === 'feeder' ? 'containers' : b.bulk ? `tonnes of ${b.bulk}` : 'crates'}. They claim $${claim}.`,
+      `${An(b.company)} ${vesselName(b)} gave up and left with ${many(b.crates, b.vessel === 'feeder' ? 'containers' : b.bulk ? `tonnes of ${b.bulk}` : 'crates')}. They claim $${claim}.`,
       'bad',
     );
   }

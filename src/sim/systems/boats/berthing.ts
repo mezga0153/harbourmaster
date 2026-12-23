@@ -36,7 +36,7 @@ import { exportsComing, stillLoading } from '../cargo/exports';
 import { jibStore } from '../cargo/stores';
 import { jibStores } from '../cranes';
 import { hullGap, outAboard } from '../../helpers';
-import { longShip, vesselName } from '../../helpers';
+import { An, longShip, many, vesselName } from '../../helpers';
 
 export function spawnBoats(w: World): void {
   for (const c of fisheries(w)) {
@@ -1214,7 +1214,7 @@ export function warnWaiting(w: World, b: Boat, patience: number): void {
           : 'it is unloaded too slowly: hire more dockhands, or bring a truck bay nearer the berth';
   message(
     w,
-    `A ${b.company} ${vesselName(b)} has waited ${hours(waited)} h with ${b.crates} ${what} on board. In about ${hours(patience - waited)} h it gives up and claims $${claim.toLocaleString('en-US')}: ${why}.`,
+    `${An(b.company)} ${vesselName(b)} has waited ${hours(waited)} h with ${many(b.crates, what)} on board. In about ${hours(patience - waited)} h it gives up and claims $${claim.toLocaleString('en-US')}: ${why}.`,
     'bad',
   );
   tip(w, 'patience');
@@ -1292,7 +1292,7 @@ export function updateBoat(w: World, b: Boat): void {
                 : 'crates';
         // Only a new line's first boat is news; the rest are routine.
         if (w.firstBoat.delete(b.company)) {
-          message(w, `A ${b.company} ${what} has moored with ${b.crates} ${cargo}.`, 'info');
+          message(w, `${An(b.company)} ${what} has moored with ${many(b.crates, cargo)}.`, 'info');
         }
         if (b.vessel === 'coaster') tip(w, 'pallets');
       }
