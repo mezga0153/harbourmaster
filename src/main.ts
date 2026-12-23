@@ -12,7 +12,7 @@ import { Renderer } from './render/renderer';
 import { GameMap } from './sim/map';
 import { App } from './ui/App';
 import type { Actions } from './ui/actions';
-import { downloadSave } from './ui/download';
+import { download, downloadSave } from './ui/download';
 import { wireOverlays } from './ui/mapOverlays';
 import {
   assetsLoaded,
@@ -169,7 +169,8 @@ let inbox = Promise.resolve();
 
 worker.onmessage = (e: MessageEvent<WorkerMessage>) => {
   // The title screen's, while the models are still loading behind it.
-  if (e.data.type === 'autosave') return titleMenu(e.data.save, send);
+  if (e.data.type === 'autosave') return titleMenu(e.data, send);
+  if (e.data.type === 'unreadable') return download(e.data.save, 'harbourmaster-unreadable.json');
   if (e.data.type === 'refused') return refused(e.data.text);
   if (e.data.type === 'saved') return leaving?.();
   inbox = inbox.then(() => assetsReady).then(() => handle(e.data));
@@ -189,6 +190,7 @@ setReportHooks({
 function handle(msg: WorkerMessage): void {
   if (msg.type === 'dump' || msg.type === 'debugView') return;
   if (msg.type === 'autosave' || msg.type === 'refused' || msg.type === 'saved') return;
+  if (msg.type === 'unreadable') return;
   if (msg.type === 'exported') {
     if (!msg.forReport) return downloadSave(msg.save);
     for (const take of wantSave.splice(0)) take(msg.save);

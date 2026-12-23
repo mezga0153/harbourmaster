@@ -30,6 +30,10 @@ Settings) while the models load. A game started moves the address to
 carries on with the saved port; Settings > Main menu saves and goes back to
 `/`. `?continue` skips the menu too (a new port if none is saved), for a
 driver; `/__debug/load` starts the game from the title screen as well.
+A saved port this version cannot read is never written over: it stays in the
+autosave's slot till another port is saved, which first sets it aside in a
+slot of its own (`src/worker/storage.ts`), and the title screen offers it as
+a file (`tests/unread-save.test.ts`).
 
 Automated and headless browsers don't mirror (so tests can't overwrite the
 player's files) unless the URL has `?bridge`; `?nodebug` turns it off in any tab.

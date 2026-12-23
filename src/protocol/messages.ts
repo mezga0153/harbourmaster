@@ -63,6 +63,10 @@ export type Command =
   | { type: 'exportSave'; forReport?: boolean }
   /** Carry on from a save the player picked from a file, if it is one this version can read. */
   | { type: 'importSave'; save: unknown; name: string }
+  /** On the title screen: a save this version cannot read, to keep in a file; answered with `unreadable`. */
+  | { type: 'exportUnread'; slot: string }
+  /** On the title screen: throw such a save away for good. */
+  | { type: 'dropUnread'; slot: string }
   /** Dev server only: jump ahead for testing. */
   | {
       type: 'debug';
@@ -103,6 +107,14 @@ export interface TileChange {
   store: number;
 }
 
+/** A save in this browser that this version cannot read, as far as can be told of it. */
+export interface UnreadSave {
+  slot: string;
+  /** The town's name and the game's tick, if it still has them. */
+  town?: string;
+  tick?: number;
+}
+
 export type WorkerMessage =
   | { type: 'init'; map: MapData; seed: number }
   | {
@@ -129,7 +141,13 @@ export type WorkerMessage =
         tier: number;
         difficulty: Difficulty;
       } | null;
+      /** Saves this version cannot read, the autosave's or set aside before. */
+      unread: UnreadSave[];
+      /** The browser would not give up what it has saved at all. */
+      failed?: boolean;
     }
+  /** A save this version cannot read, as it is, to keep in a file; see exportUnread. */
+  | { type: 'unreadable'; slot: string; save: unknown }
   /** A quiet save is written (or failed): the page may go. */
   | { type: 'saved' }
   /** A pick on the title screen that could not start a game (a save file it cannot read), and why. */

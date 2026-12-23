@@ -368,6 +368,32 @@
         font-size: 12.5px;
         line-height: 1.5;
       }
+      /* Ports saved here that this version cannot read. */
+      #loading .unread {
+        margin-top: 10px;
+        padding: 10px 12px;
+        border: 1px solid rgba(245, 184, 61, 0.35);
+        border-radius: 10px;
+        background: rgba(245, 184, 61, 0.08);
+        font-size: 12.5px;
+        line-height: 1.5;
+      }
+      #loading .unread[hidden] {
+        display: none;
+      }
+      #loading .unread p {
+        margin: 0;
+      }
+      #loading .unread div {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      #loading .unread strong {
+        flex: 1 1 100%;
+      }
       #loading .progress {
         display: flex;
         flex-direction: column;
@@ -1029,6 +1055,7 @@
             <span>Options</span><small>Graphics, sound and gameplay</small>
           </button>
           <input type="file" accept=".json,application/json" hidden />
+          <div class="unread" role="status" hidden></div>
         </nav>
         <div class="note" role="status" hidden></div>
         <div class="progress">

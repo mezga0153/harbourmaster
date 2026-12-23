@@ -1,8 +1,8 @@
-import type { Command, WorkerMessage } from '../protocol';
+import type { Command, UnreadSave, WorkerMessage } from '../protocol';
 import { TICKS_PER_DAY } from '../sim/types';
 import { DEFAULT_PILOT, type PilotId } from '../sim/systems/boats/pilots';
 import { World } from '../sim/world';
-import { loadSave, writeSave } from './storage';
+import { asideSlots, AUTOSAVE, dropSave, loadSave, setAside, writeSave } from './storage';
 
 // The sim worker owns the game state. See plan.md §11, Threads.
 
@@ -18,6 +18,12 @@ const ctx = self as unknown as {
 let world: World | null = null;
 /** The game saved in this browser, read at boot, for the title screen's Carry on. */
 let restored: World | null = null;
+/**
+ * What is in the autosave's slot, if this version cannot read it. It stays
+ * there, for a later version that can, until another game is to be saved
+ * over it, which sets it aside first.
+ */
+let unread: { data: unknown } | null = null;
 /** Whether that save has been read: a pick before then waits for it. */
 let booted = false;
 const queued: Command[] = [];
@@ -63,7 +69,10 @@ function save(manual: boolean, quiet = false): void {
     if (quiet) ctx.postMessage({ type: 'saved' });
     return;
   }
-  writeSave(world.toSave())
+  const data = world.toSave();
+  const kept = unread ? setAside(unread.data).then(() => (unread = null)) : Promise.resolve();
+  kept
+    .then(() => writeSave(data))
     .then(
       () =>
         manual &&
@@ -73,6 +82,13 @@ function save(manual: boolean, quiet = false): void {
       (err) => {
         console.error('Save failed', err);
         fault('save', err);
+        // Not written over the port that could not be set aside.
+        if (unread) {
+          tell(
+            'This port is not being saved: there is no room to keep the one saved here before it, which this version cannot read. Save this one to a file from Settings.',
+            'bad',
+          );
+        }
       },
     )
     .finally(() => quiet && ctx.postMessage({ type: 'saved' }));
@@ -94,6 +110,8 @@ function handle(cmd: Command): void {
     queued.push(cmd);
     return;
   }
+  if (cmd.type === 'exportUnread') return void exportUnread(cmd.slot);
+  if (cmd.type === 'dropUnread') return void dropUnread(cmd.slot);
   if (!world) {
     if (cmd.type === 'continue') {
       const fresh = !restored;
@@ -211,23 +229,61 @@ function loop(): void {
 
 ctx.onmessage = (e) => handle(e.data);
 
+async function exportUnread(slot: string): Promise<void> {
+  try {
+    const save = await loadSave(slot);
+    if (save !== undefined) ctx.postMessage({ type: 'unreadable', slot, save });
+  } catch (err) {
+    console.error(err);
+    tell('That port could not be read from this browser. Reload the page and try again.', 'bad');
+  }
+}
+
+async function dropUnread(slot: string): Promise<void> {
+  // Only ever one it cannot read: never the game being played.
+  if (slot === AUTOSAVE && !unread) return;
+  if (slot === AUTOSAVE) unread = null;
+  await dropSave(slot).catch((err) => console.error(err));
+}
+
+/** What can be told of a save this version cannot read, whatever shape it is. */
+function unreadView(slot: string, data: unknown): UnreadSave {
+  const d = data as { town?: { name?: unknown }; tick?: unknown } | null;
+  const town = d?.town?.name;
+  return {
+    slot,
+    town: typeof town === 'string' ? town : undefined,
+    tick: Number.isFinite(d?.tick) ? (d!.tick as number) : undefined,
+  };
+}
+
 /** Reads the game saved in this browser and tells the title screen what it holds. */
 async function boot(): Promise<void> {
+  const views: UnreadSave[] = [];
+  let failed = false;
   try {
     const data = await loadSave();
-    if (data && World.isValidSave(data)) restored = World.fromSave(data);
-    else if (data) {
-      console.warn('Ignoring an autosave from an older or broken version');
-      fault('autosave', 'an autosave this version cannot read was set aside');
+    try {
+      if (data && World.isValidSave(data)) restored = World.fromSave(data);
+      else if (data) throw new Error('an autosave this version cannot read');
+    } catch (err) {
+      console.warn('The autosave is from an older or broken version', err);
+      fault('autosave', err);
+      unread = { data };
+      views.push(unreadView(AUTOSAVE, data));
     }
+    for (const slot of await asideSlots()) views.push(unreadView(slot, await loadSave(slot)));
   } catch (err) {
-    console.warn('Could not load the autosave, starting a new game', err);
+    console.warn('Could not read what is saved in this browser', err);
     fault('autosave', err);
+    failed = !restored && !unread;
   }
   const w = restored;
   ctx.postMessage({
     type: 'autosave',
     save: w && { seed: w.seed, tick: w.tick, cash: w.cash, tier: w.tier, difficulty: w.difficulty },
+    unread: views,
+    failed,
   });
   booted = true;
   for (const cmd of queued.splice(0)) handle(cmd);

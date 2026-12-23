@@ -1,6 +1,6 @@
 import { h, render } from 'preact';
 import { VERSION } from '../log/common';
-import type { Command } from '../protocol';
+import type { Command, UnreadSave, WorkerMessage } from '../protocol';
 import { DIFFICULTIES, DIFFICULTY_ORDER, type Difficulty } from '../sim/balance';
 import { TIERS } from '../sim/tiers';
 import { formatDate, money } from './format';
@@ -87,7 +87,7 @@ function showSheet(sheet: Sheet | null, back?: HTMLElement | null): void {
  * /play, the saved port carries on at once.
  */
 export function titleMenu(
-  saved: { tick: number; cash: number; tier: number; difficulty?: Difficulty } | null,
+  { save: saved, unread, failed }: Extract<WorkerMessage, { type: 'autosave' }>,
   start: (cmd: Command) => void,
 ): void {
   if (!box || !menu || box.classList.contains('failed')) return;
@@ -112,6 +112,7 @@ export function titleMenu(
   const picker = menu.querySelector<HTMLInputElement>('input[type="file"]')!;
   const where = saved && `${TIERS[saved.tier]?.name ?? 'Your port'} · ${formatDate(saved.tick)}`;
 
+  showUnread(menu.querySelector<HTMLElement>('.unread')!, unread, !!failed, start);
   carry.hidden = !saved;
   if (saved) {
     const sea = DIFFICULTIES[saved.difficulty ?? 'hard'].name;
@@ -166,6 +167,53 @@ export function titleMenu(
 
   box.classList.add('menu-up');
   (saved ? carry : fresh).focus({ preventScroll: true });
+}
+
+/**
+ * The ports saved in this browser that this version cannot read, under the
+ * menu: that they are still here, and a button each to keep them in a file
+ * or throw them away. Or that the browser gave nothing at all.
+ */
+function showUnread(
+  el: HTMLElement,
+  ports: UnreadSave[],
+  failed: boolean,
+  send: (cmd: Command) => void,
+): void {
+  el.hidden = ports.length === 0 && !failed;
+  const p = document.createElement('p');
+  p.textContent = failed
+    ? 'Your browser would not open what is saved here. Reload the page to try again before starting a new port: it would take the place of one saved here.'
+    : `This version of the game cannot read ${ports.length === 1 ? 'a port' : `${ports.length} ports`} saved in this browser. Nothing is lost: ${ports.length === 1 ? 'it is' : 'they are'} kept here, even if you start a new port, and a later version may read ${ports.length === 1 ? 'it' : 'them'}.`;
+  const rows = ports.map((port) => {
+    const name =
+      [port.town, port.tick !== undefined && formatDate(port.tick)].filter(Boolean).join(' · ') ||
+      'A saved port';
+    const row = document.createElement('div');
+    const label = document.createElement('strong');
+    label.textContent = name;
+    const button = (text: string, act: () => void) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn-t';
+      b.textContent = text;
+      b.setAttribute('aria-label', `${text}: ${name}`);
+      b.onclick = act;
+      return b;
+    };
+    row.append(
+      label,
+      button('Save to a file', () => send({ type: 'exportUnread', slot: port.slot })),
+      button('Delete', () => {
+        if (!window.confirm(`Delete ${name} from this browser for good?`)) return;
+        send({ type: 'dropUnread', slot: port.slot });
+        const left = ports.filter((q) => q !== port);
+        showUnread(el, left, false, send);
+      }),
+    );
+    return row;
+  });
+  el.replaceChildren(p, ...rows);
 }
 
 /**
