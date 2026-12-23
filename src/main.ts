@@ -10,6 +10,7 @@ import type { SaveData } from './sim/world';
 import { loadAssets } from './render/assets';
 import { Renderer } from './render/renderer';
 import { GameMap } from './sim/map';
+import { exitSave } from './ui/saveExit';
 import { App } from './ui/App';
 import type { Actions } from './ui/actions';
 import { download, downloadSave } from './ui/download';
@@ -106,9 +107,6 @@ trackView(
 graphics.subscribe((g) => renderer.setGraphics(g));
 gameplay.subscribe((g) => (renderer.panSpeed = PAN_SPEED[g.pan]));
 
-/** Waiting on a quiet save to go back to the title screen. */
-let leaving: (() => void) | null = null;
-
 const actions: Actions = {
   send,
   setSpeed: (s) => input.setSpeed(s),
@@ -120,13 +118,8 @@ const actions: Actions = {
   rotateView: (dir) => renderer.cam.rotate(dir),
   zoom: (factor) => renderer.cam.zoom(factor),
   rotateBuilding: () => input.rotate(),
-  // Saved first, so nothing since the last autosave is lost; on anyway if the save hangs.
-  mainMenu: () => {
-    if (leaving) return;
-    leaving = toTitle;
-    send({ type: 'save', quiet: true });
-    setTimeout(toTitle, 3000);
-  },
+  mainMenu: () => exitSave.begin((quiet) => send({ type: 'save', quiet })),
+  leaveAnyway: toTitle,
 };
 guide.subscribe((g) => readingPause.update(!!g && !g.practice, snapshot.peek()?.speed ?? 0));
 selection.subscribe((sel) => {
@@ -170,9 +163,13 @@ let inbox = Promise.resolve();
 worker.onmessage = (e: MessageEvent<WorkerMessage>) => {
   // The title screen's, while the models are still loading behind it.
   if (e.data.type === 'autosave') return titleMenu(e.data, send);
-  if (e.data.type === 'unreadable') return download(e.data.save, 'harbourmaster-unreadable.json');
+  if (e.data.type === 'unreadable')
+    return download(
+      e.data.save,
+      e.data.slot === 'previous' ? 'harbourmaster-previous.json' : 'harbourmaster-unreadable.json',
+    );
   if (e.data.type === 'refused') return refused(e.data.text);
-  if (e.data.type === 'saved') return leaving?.();
+  if (e.data.type === 'saved') return exitSave.finish(e.data.request, e.data.ok, toTitle);
   inbox = inbox.then(() => assetsReady).then(() => handle(e.data));
 };
 

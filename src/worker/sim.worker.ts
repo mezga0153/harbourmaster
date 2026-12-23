@@ -1,7 +1,7 @@
 import type { Command, UnreadSave, WorkerMessage } from '../protocol';
 import { TICKS_PER_DAY } from '../sim/types';
 import { DEFAULT_PILOT, type PilotId } from '../sim/systems/boats/pilots';
-import { World } from '../sim/world';
+import { World, type SaveData } from '../sim/world';
 import { asideSlots, AUTOSAVE, dropSave, loadSave, setAside, writeSave } from './storage';
 
 // The sim worker owns the game state. See plan.md §11, Threads.
@@ -38,7 +38,21 @@ function randomSeed(): number {
   return Math.floor(Math.random() * 1_000_000);
 }
 
+let previous: SaveData | undefined;
+let writes = Promise.resolve();
+let storageUnavailable = false;
+
+function checked(data: SaveData): World {
+  const candidate = World.fromSave(data);
+  candidate.snapshot();
+  return candidate;
+}
+
 function start(w: World): void {
+  const replaced = world ?? restored;
+  if (replaced && replaced !== w) previous = replaced.toSave();
+  clearTimeout(saveSoon);
+  saveSoon = undefined;
   const first = !world;
   world = w;
   if (import.meta.env.DEV) w.pilot = pilot;
@@ -64,34 +78,42 @@ function fault(kind: 'sim' | 'save' | 'autosave', err: unknown): void {
   });
 }
 
-function save(manual: boolean, quiet = false): void {
-  if (!world) {
-    if (quiet) ctx.postMessage({ type: 'saved' });
-    return;
-  }
-  const data = world.toSave();
-  const kept = unread ? setAside(unread.data).then(() => (unread = null)) : Promise.resolve();
-  kept
-    .then(() => writeSave(data))
+function save(manual: boolean, quiet?: number): void {
+  if (!world) return;
+  const owner = world;
+  const data = owner.toSave();
+  const backup = previous;
+  writes = writes
+    .then(async () => {
+      if (storageUnavailable) throw new Error('Reload to check the existing autosave first.');
+      if (unread) {
+        await setAside(unread.data);
+        unread = null;
+      }
+      await writeSave(data, backup);
+      if (previous === backup) previous = undefined;
+    })
     .then(
-      () =>
-        manual &&
-        !quiet &&
-        world &&
-        postFrame([{ kind: 'message', text: 'Game saved.', tone: 'good' }]),
+      () => {
+        if (quiet !== undefined) ctx.postMessage({ type: 'saved', request: quiet, ok: true });
+        else if (manual && owner === world) tell('Game saved.', 'good');
+      },
       (err) => {
         console.error('Save failed', err);
         fault('save', err);
-        // Not written over the port that could not be set aside.
-        if (unread) {
+        if (quiet !== undefined) ctx.postMessage({ type: 'saved', request: quiet, ok: false });
+        else if (unread) {
           tell(
             'This port is not being saved: there is no room to keep the one saved here before it, which this version cannot read. Save this one to a file from Settings.',
             'bad',
           );
-        }
+        } else if (owner === world)
+          tell(
+            'Could not save this port in the browser. Save to a file in Settings before leaving.',
+            'bad',
+          );
       },
-    )
-    .finally(() => quiet && ctx.postMessage({ type: 'saved' }));
+    );
 }
 
 /** Something the player should read: on the title screen before a game is up, else in the game. */
@@ -163,15 +185,10 @@ function begin(cmd: Extract<Command, { type: 'newGame' | 'importSave' | 'loadSav
     save(false);
   } else if (cmd.type === 'importSave') {
     // Only a save this version can read; the game goes on as it was if not.
-    let ok = false;
+    if (!World.isValidSave(cmd.save))
+      return tell(`${cmd.name} is not a Harbourmaster save this version can read.`, 'bad');
     try {
-      ok = World.isValidSave(cmd.save);
-    } catch {
-      // Not shaped like a save at all.
-    }
-    if (!ok) return tell(`${cmd.name} is not a Harbourmaster save this version can read.`, 'bad');
-    try {
-      start(World.fromSave(cmd.save as Parameters<typeof World.fromSave>[0]));
+      start(checked(cmd.save));
     } catch (err) {
       console.error(err);
       fault('sim', err);
@@ -181,7 +198,7 @@ function begin(cmd: Extract<Command, { type: 'newGame' | 'importSave' | 'loadSav
     tell(`Loaded ${cmd.name}.`, 'good');
   } else if (cmd.type === 'loadSave') {
     if (import.meta.env.DEV && World.isValidSave(cmd.save)) {
-      start(World.fromSave(cmd.save));
+      start(checked(cmd.save));
       save(false);
     }
   }
@@ -261,10 +278,11 @@ function unreadView(slot: string, data: unknown): UnreadSave {
 async function boot(): Promise<void> {
   const views: UnreadSave[] = [];
   let failed = false;
+  let hasPrevious = false;
   try {
     const data = await loadSave();
     try {
-      if (data && World.isValidSave(data)) restored = World.fromSave(data);
+      if (data && World.isValidSave(data)) restored = checked(data);
       else if (data) throw new Error('an autosave this version cannot read');
     } catch (err) {
       console.warn('The autosave is from an older or broken version', err);
@@ -272,17 +290,20 @@ async function boot(): Promise<void> {
       unread = { data };
       views.push(unreadView(AUTOSAVE, data));
     }
+    hasPrevious = !!(await loadSave('previous'));
     for (const slot of await asideSlots()) views.push(unreadView(slot, await loadSave(slot)));
   } catch (err) {
     console.warn('Could not read what is saved in this browser', err);
     fault('autosave', err);
     failed = !restored && !unread;
+    storageUnavailable = failed;
   }
   const w = restored;
   ctx.postMessage({
     type: 'autosave',
     save: w && { seed: w.seed, tick: w.tick, cash: w.cash, tier: w.tier, difficulty: w.difficulty },
     unread: views,
+    previous: hasPrevious,
     failed,
   });
   booted = true;

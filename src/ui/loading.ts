@@ -87,7 +87,7 @@ function showSheet(sheet: Sheet | null, back?: HTMLElement | null): void {
  * /play, the saved port carries on at once.
  */
 export function titleMenu(
-  { save: saved, unread, failed }: Extract<WorkerMessage, { type: 'autosave' }>,
+  { save: saved, unread, failed, previous }: Extract<WorkerMessage, { type: 'autosave' }>,
   start: (cmd: Command) => void,
 ): void {
   if (!box || !menu || box.classList.contains('failed')) return;
@@ -113,6 +113,9 @@ export function titleMenu(
   const where = saved && `${TIERS[saved.tier]?.name ?? 'Your port'} · ${formatDate(saved.tick)}`;
 
   showUnread(menu.querySelector<HTMLElement>('.unread')!, unread, !!failed, start);
+  const backup = menu.querySelector<HTMLButtonElement>('[data-go="previous"]')!;
+  backup.hidden = !previous;
+  backup.onclick = () => start({ type: 'exportUnread', slot: 'previous' });
   carry.hidden = !saved;
   if (saved) {
     const sea = DIFFICULTIES[saved.difficulty ?? 'hard'].name;
@@ -183,7 +186,7 @@ function showUnread(
   el.hidden = ports.length === 0 && !failed;
   const p = document.createElement('p');
   p.textContent = failed
-    ? 'Your browser would not open what is saved here. Reload the page to try again before starting a new port: it would take the place of one saved here.'
+    ? 'Your browser would not open what is saved here. Reload the page to try again before starting a new port: saving is disabled until the browser can read it.'
     : `This version of the game cannot read ${ports.length === 1 ? 'a port' : `${ports.length} ports`} saved in this browser. Nothing is lost: ${ports.length === 1 ? 'it is' : 'they are'} kept here, even if you start a new port, and a later version may read ${ports.length === 1 ? 'it' : 'them'}.`;
   const rows = ports.map((port) => {
     const name =
@@ -228,7 +231,7 @@ function seaSheet(go: (cmd: Command) => void, where: string | null): void {
   const warn = box.querySelector<HTMLElement>('.replace')!;
   warn.hidden = !where;
   if (where) {
-    warn.textContent = `This sets your port (${where}) aside for good. To keep a copy, carry on and save it to a file from Settings first.`;
+    warn.textContent = `This replaces your port (${where}). You can download the previous port from the main menu until you replace another port.`;
   }
   box.querySelector<HTMLButtonElement>('.seed button')!.onclick = () => {
     seed.value = String(Math.floor(Math.random() * 1_000_000));

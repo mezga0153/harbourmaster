@@ -4,7 +4,7 @@ import type { Actions } from './actions';
 import { Advisor } from './Advisor';
 import { BuildBar } from './BuildBar';
 import { ContractsPanel } from './Contracts';
-import { BankruptDialog, NewGameDialog, PhoneNotice } from './Dialogs';
+import { SaveExitDialog, BankruptDialog, NewGameDialog, PhoneNotice } from './Dialogs';
 import { FeedbackPanel, ReportButton } from './Feedback';
 import { FinancePanel } from './Finance';
 import { GuideDialog } from './Guide';
@@ -71,6 +71,7 @@ export function App({ actions }: { actions: Actions }) {
       <GuideDialog actions={actions} />
       <LandDialog send={actions.send} />
       <PhoneNotice />
+      <SaveExitDialog actions={actions} />
     </>
   );
 }

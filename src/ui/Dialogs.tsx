@@ -1,3 +1,4 @@
+import { exitSave } from './saveExit';
 import { useState } from 'preact/hooks';
 import * as B from '../sim/balance';
 import type { Actions } from './actions';
@@ -30,8 +31,8 @@ export function NewGameDialog({ actions }: { actions: Actions }) {
       >
         <InfoHeader kicker="Sandbox" title="New port" onClose={close} />
         <p class="muted" id="newgame-title">
-          Every seed makes a different coastline. Your current port is replaced. Current seed:{' '}
-          <strong>{seed.value}</strong>
+          Every seed makes a different coastline. Your current port will be available to download
+          from the main menu until the next replacement. Current seed: <strong>{seed.value}</strong>
         </p>
         <label class="field">
           <span class="field-label">Seed</span>
@@ -152,6 +153,43 @@ export function PhoneNotice() {
         </p>
         <button class="btn primary block" onClick={close}>
           Play here anyway
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function SaveExitDialog({ actions }: { actions: Actions }) {
+  const state = exitSave.state.value;
+  if (!state) return null;
+  return (
+    <div class="backdrop">
+      <div class="dialog panel" role="alertdialog" aria-modal="true" aria-labelledby="save-exit">
+        <h2 id="save-exit">
+          {state === 'saving'
+            ? 'Saving your port…'
+            : state === 'timeout'
+              ? 'Still waiting for the browser'
+              : 'Could not save your port'}
+        </h2>
+        {state !== 'saving' && (
+          <>
+            <p>
+              Leaving now may lose recent changes. Keep a copy of the current port before leaving.
+            </p>
+            <button class="btn primary" autoFocus onClick={actions.mainMenu}>
+              Retry
+            </button>
+            <button class="btn" onClick={() => actions.send({ type: 'exportSave' })}>
+              Download save
+            </button>
+            <button class="btn" onClick={actions.leaveAnyway}>
+              Leave anyway
+            </button>
+          </>
+        )}
+        <button class="btn" onClick={exitSave.cancel}>
+          Stay in port
         </button>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { TIERS } from './tiers';
 import type {
   Agent,
   Bay,
@@ -654,15 +655,42 @@ export class World {
     return (
       !!d &&
       d.version === SAVE_VERSION &&
+      Number.isSafeInteger(d.tick) &&
+      d.tick >= 0 &&
+      SPEEDS.includes(d.speed) &&
+      Number.isFinite(d.seed) &&
+      Number.isSafeInteger(d.nextId) &&
+      Number.isFinite(d.rng) &&
+      (d.difficulty === undefined || B.DIFFICULTY_ORDER.includes(d.difficulty)) &&
+      Number.isInteger(d.tier) &&
+      !!TIERS[d.tier] &&
+      !!d.map &&
+      Number.isSafeInteger(d.map.w) &&
+      d.map.w > 0 &&
+      Number.isSafeInteger(d.map.h) &&
+      d.map.h > 0 &&
+      (d.map.limit === undefined ||
+        (Number.isSafeInteger(d.map.limit) && d.map.limit > 0 && d.map.limit <= d.map.h)) &&
+      [
+        d.map.terrain,
+        d.map.depth,
+        d.map.ocean,
+        d.map.deco,
+        d.map.build,
+        d.map.orient,
+        ...(d.map.store === undefined ? [] : [d.map.store]),
+      ].every(
+        (a) => Array.isArray(a) && a.length === d.map.w * d.map.h && a.every(Number.isFinite),
+      ) &&
       Number.isFinite(d.cash) &&
-      Array.isArray(d.contracts) &&
+      !!d.stats &&
+      [d.contracts, d.offers, d.boats, d.trucks, d.people, d.bays, d.candidates, d.cranes].every(
+        (a) => Array.isArray(a) && a.every((item) => item !== null && typeof item === 'object'),
+      ) &&
       d.boats.every((b) => Number.isFinite(b.grace) && Number.isFinite(b.fee)) &&
       d.trucks.every((t) => Number.isFinite(t.value) && Number.isFinite(t.capacity)) &&
-      Array.isArray(d.candidates) &&
       Number.isFinite(d.loan) &&
-      Number.isFinite(d.tier) &&
       Number.isFinite(d.congestion) &&
-      Array.isArray(d.cranes) &&
       d.people.every((p) => Number.isFinite(p.fuel) && Number.isFinite(p.home)) &&
       d.boats.every((b) => Number.isFinite(b.draft)) &&
       !!d.today &&

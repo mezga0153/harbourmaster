@@ -16,4 +16,5 @@ export interface Actions {
   rotateBuilding(): void;
   /** Save, and back to the title screen (not in the dev lab). */
   mainMenu?(): void;
+  leaveAnyway?(): void;
 }

@@ -20,15 +20,20 @@ function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<
   return openDb().then(
     (db) =>
       new Promise<T>((resolve, reject) => {
-        const req = fn(db.transaction(STORE, mode).objectStore(STORE));
-        req.onsuccess = () => {
-          resolve(req.result);
+        try {
+          const tx = db.transaction(STORE, mode);
+          tx.onabort = () => reject(tx.error ?? new Error('Save transaction aborted'));
+          try {
+            const req = fn(tx.objectStore(STORE));
+            tx.oncomplete = () => resolve(req.result);
+          } catch (error) {
+            tx.abort();
+            reject(error);
+          }
+        } finally {
+          // Closing waits for pending transactions.
           db.close();
-        };
-        req.onerror = () => {
-          reject(req.error);
-          db.close();
-        };
+        }
       }),
   );
 }
@@ -37,8 +42,12 @@ export function loadSave(slot = AUTOSAVE): Promise<SaveData | undefined> {
   return run('readonly', (s) => s.get(slot));
 }
 
-export function writeSave(data: SaveData, slot = AUTOSAVE): Promise<IDBValidKey> {
-  return run('readwrite', (s) => s.put(data, slot));
+/** Rotate only on replacement. Both slots change in the same transaction. */
+export function writeSave(data: SaveData, previous?: SaveData): Promise<IDBValidKey> {
+  return run('readwrite', (s) => {
+    if (previous) s.put(previous, 'previous');
+    return s.put(data, AUTOSAVE);
+  });
 }
 
 /**

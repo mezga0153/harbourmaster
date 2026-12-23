@@ -55,7 +55,7 @@ export type Command =
   | { type: 'continue' }
   | { type: 'newGame'; seed?: number; difficulty?: Difficulty }
   /** Save in this browser now; `quiet` for leaving to the title screen: no message, `saved` when done. */
-  | { type: 'save'; quiet?: boolean }
+  | { type: 'save'; quiet?: number }
   /**
    * The game as a save, for the player to keep in a file, or (forReport) to
    * send with a bug report; answered with `exported`.
@@ -141,6 +141,7 @@ export type WorkerMessage =
         tier: number;
         difficulty: Difficulty;
       } | null;
+      previous?: boolean;
       /** Saves this version cannot read, the autosave's or set aside before. */
       unread: UnreadSave[];
       /** The browser would not give up what it has saved at all. */
@@ -148,8 +149,8 @@ export type WorkerMessage =
     }
   /** A save this version cannot read, as it is, to keep in a file; see exportUnread. */
   | { type: 'unreadable'; slot: string; save: unknown }
-  /** A quiet save is written (or failed): the page may go. */
-  | { type: 'saved' }
+  /** Only a committed write permits navigation. Match replies to the active attempt. */
+  | { type: 'saved'; request: number; ok: boolean }
   /** A pick on the title screen that could not start a game (a save file it cannot read), and why. */
   | { type: 'refused'; text: string }
   /** Something went wrong in the worker, for the play log's error reports (src/log/errors.ts). */

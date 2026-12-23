@@ -1,3 +1,4 @@
+import { exitSave } from './ui/saveExit';
 import { keyAction } from './input/keys';
 import { dragsOut, dragTiles, Pointer } from './input/pointer';
 import { selectionAt } from './input/select';
@@ -133,6 +134,7 @@ export class Input {
   }
 
   private key(e: KeyboardEvent): void {
+    if (exitSave.state.peek()) return;
     if (
       e.target instanceof HTMLElement &&
       (e.target.matches('input, textarea, select') || e.target.isContentEditable)
