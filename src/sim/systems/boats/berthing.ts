@@ -910,16 +910,15 @@ export function tryBerth(w: World, boat: Boat): boolean {
   // One boat at a time comes alongside or pulls out in each lane; the rest
   // wait at the anchorage, out of the way. Of the berths with a clear lane,
   // the best few that can be reached.
-  const berths = freeBerths(
+  const free = freeBerths(
     w,
     from,
     boat.draft,
     boat.vessel !== 'smack',
     feeder,
     boat.vessel === 'bulker',
-  )
-    .filter((c) => fairwayFree(w, boat, c.jetty, c.berth))
-    .slice(0, 6);
+  );
+  const berths = free.filter((c) => fairwayFree(w, boat, c.jetty, c.berth)).slice(0, 6);
   for (const c of berths) {
     const path =
       (B.VESSELS[boat.vessel].length >= B.LINE_UP_LENGTH
@@ -934,10 +933,27 @@ export function tryBerth(w: World, boat: Boat): boolean {
     boat.path = path;
     boat.goal = c.berth;
     boat.state = 'arriving';
+    boat.noBerth = undefined;
     return true;
   }
   boat.state = 'anchored';
+  boat.noBerth = free.length === 0 ? 'taken' : berths.length === 0 ? 'lane' : 'way';
   return false;
+}
+
+/**
+ * Why a boat at anchor was given no berth, and what helps, in words to go
+ * on from a colon. Held up by the lane, more berths along the same side of
+ * the dock are no use: they share it.
+ */
+export function anchorWhy(b: Boat): string {
+  if (b.noBerth === 'way') {
+    return 'a berth is free, but there is no clear way in to it: leave open water in front of the berths, clear of other docks and the ships moored there';
+  }
+  if (b.noBerth !== 'lane') {
+    return 'every berth it can use is taken: build another jetty or berth, or unload the boats alongside faster';
+  }
+  return 'a berth is free, but another boat is coming in or pulling out in the lane to it, and only one at a time may. Berths in a line along one side of a dock share a lane: build the next on another side, or on a dock out of line with this one';
 }
 
 /**
@@ -1190,7 +1206,7 @@ export function warnWaiting(w: World, b: Boat, patience: number): void {
   const claim = fine(w, b.crates * b.fee * B.LOST_CARGO_SHARE);
   const why =
     b.state === 'anchored'
-      ? 'every berth it can use is taken: build another jetty or berth, or unload the boats alongside faster'
+      ? anchorWhy(b)
       : b.noRoom === 'room'
         ? 'the dockhands have nowhere to carry its cargo: the truck bays are full or out of reach. Sign another haulier or build a truck bay nearer'
         : b.noRoom === 'customs'
@@ -1222,7 +1238,8 @@ export function updateBoat(w: World, b: Boat): void {
         b.speed = 0;
         const queue = w.boats.filter((q) => q.state === 'anchored').length;
         if (!tryBerth(w, b) && queue === 1) {
-          nag(w, 'queue', 'Boats are queueing at the anchorage. Every berth is taken.', 'info');
+          const why = b.noBerth === 'taken' ? 'every berth is taken' : anchorWhy(b);
+          nag(w, 'queue', `Boats are queueing at the anchorage: ${why}.`, 'info');
         }
       }
       return;

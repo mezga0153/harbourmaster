@@ -315,6 +315,13 @@ export interface Boat extends Agent {
    * It waits meanwhile, as they set nothing down on the quay.
    */
   noRoom?: 'room' | 'customs';
+  /**
+   * At anchor: why it was given no berth, last the harbour master looked.
+   * Every one it can use is taken (`taken`); one is free, but another boat
+   * holds the lane to it (`lane`, see fairwayOf); or there is no way in to
+   * one through the water left open (`way`).
+   */
+  noBerth?: 'taken' | 'lane' | 'way';
   /** Warned of already, kept waiting long enough to be near giving up; see warnWaiting. */
   warnedWait?: boolean;
   /**

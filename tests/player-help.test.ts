@@ -10,8 +10,10 @@ import {
   placementError,
   walkableAt,
 } from '../src/sim/rules';
-import { warnWaiting } from '../src/sim/systems/boats/berthing';
+import { freeBerths, tryBerth, warnWaiting } from '../src/sim/systems/boats/berthing';
+import { fairwayOf } from '../src/sim/systems/boats/traffic';
 import { cashReserve, newDay } from '../src/sim/systems/economy';
+import { boatWhy } from '../src/sim/systems/snapshot';
 import { landmarkShort } from '../src/sim/systems/townBusiness';
 import { townCap, townTarget } from '../src/sim/town';
 import { Build, TICKS_PER_DAY } from '../src/sim/types';
@@ -94,6 +96,47 @@ describe('A boat kept waiting', () => {
     expect(w.tipsSeen.has('patience')).toBe(true);
     warnWaiting(w, boat, B.BOAT_GIVE_UP_TICKS);
     expect(messages(w)).toEqual([]);
+  });
+
+  it('is told apart, waiting for a berth or for the lane to one', () => {
+    const w = World.create(7, 96);
+    const boat = w.boats[0];
+    boat.berth = boat.jetty = -1;
+    boat.fairway = undefined;
+    boat.path = [];
+    boat.state = 'anchored';
+    boat.x = w.map.w - 1.5;
+    const free = freeBerths(w, w.tileOf(boat), boat.draft, false);
+    expect(free.length).toBeGreaterThan(0);
+    const said = () => {
+      boat.warnedWait = false;
+      boat.anchorTicks = B.BOAT_GIVE_UP_TICKS * 0.55;
+      w.drainEvents();
+      warnWaiting(w, boat, B.BOAT_GIVE_UP_TICKS);
+      return messages(w)[0];
+    };
+    const others = (over: (c: (typeof free)[number]) => Partial<typeof boat>) =>
+      free.map((c, k) => ({ ...boat, id: 9000 + k, ...over(c) }));
+
+    // Every lane held by a boat coming or going: berths are free, more along them no help.
+    w.boats = [boat, ...others((c) => ({ fairway: fairwayOf(w, c.jetty, c.berth) }))];
+    expect(tryBerth(w, boat)).toBe(false);
+    expect(boat.noBerth).toBe('lane');
+    expect(said()).toMatch(/a berth is free, but another boat is coming in or pulling out/);
+    expect(said()).not.toMatch(/is taken/);
+    expect(boatWhy(w, boat)).toMatch(/^A berth is free, .*share a lane: build the next on another/);
+
+    // A boat at every berth.
+    w.boats = [boat, ...others((c) => ({ state: 'moored', berth: c.berth, jetty: c.jetty }))];
+    expect(tryBerth(w, boat)).toBe(false);
+    expect(boat.noBerth).toBe('taken');
+    expect(said()).toMatch(/every berth it can use is taken/);
+    expect(boatWhy(w, boat)).toMatch(/^Every berth it fits is taken/);
+
+    // Called in, it waits on nothing.
+    w.boats = [boat];
+    expect(tryBerth(w, boat)).toBe(true);
+    expect(boat.noBerth).toBeUndefined();
   });
 });
 

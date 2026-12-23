@@ -67,6 +67,7 @@ import {
   stackFull,
 } from './cranes';
 import {
+  anchorWhy,
   berthCount,
   boatCostFor,
   boatHalf,
@@ -139,6 +140,11 @@ export function arrivingWords(w: World, b: Boat): string {
 export function boatWhy(w: World, b: Boat): string | undefined {
   const hands = w.people.some((q) => q.kind === 'dockhand');
   if (b.state === 'anchored') {
+    // A berth is there for it, but it cannot get in to it.
+    if (b.noBerth === 'lane' || b.noBerth === 'way') {
+      const why = anchorWhy(b);
+      return `${why[0].toUpperCase()}${why.slice(1)}.`;
+    }
     if (b.vessel === 'bulker') {
       return w.map.build.includes(Build.GrabCrane)
         ? 'Every berth at a grab crane is taken, or a ship is coming or going in the way. More grab cranes help.'
@@ -178,7 +184,7 @@ export function boatWhy(w: World, b: Boat): string | undefined {
     ) {
       return 'None of the dockhands can get to a berth it fits: they are on ground no path joins to that quay. Join it to where they are with footpaths, port roads or quay, or build a jib crane with storage next to a berth.';
     }
-    return 'Every berth it fits is taken, or a boat is coming or going in the way. More berths help.';
+    return 'Every berth it fits is taken, or a boat is still pulling out of it. More berths help.';
   }
   if (b.state === 'arriving' && (b.waitedFor ?? 0) > B.BERTH_BLOCKED_TICKS) {
     return 'A ship moored across its way in must sail first. One still taking exports on board takes those already on their way, then sails.';

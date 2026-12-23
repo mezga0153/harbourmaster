@@ -189,6 +189,11 @@ export const TOPICS: Record<TopicId, Topic> = {
           jetty and quay tiles count as one dock.
         </p>
         <p>
+          Berths in a line along one side of a dock share a lane, and one boat at a time comes in or
+          pulls out along it. In a busy port, berths on other sides, or on docks out of line with
+          each other, let more boats in than a longer dock does.
+        </p>
+        <p>
           The harbour master sends boats to a berth under a jib crane first, if it has room in crate
           storage in its reach. With no dockhands at all, boats wait at anchor for one. A boat kept
           waiting costs demurrage, and one kept too long leaves with its cargo. Buoys mark the ways
