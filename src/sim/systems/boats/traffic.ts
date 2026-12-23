@@ -942,7 +942,8 @@ export function cornerRing(w: World, extra = 0): Float32Array {
  * The lane of water a boat comes alongside along: the row of a berth on
  * the long side of a jetty, or the column of one off its end. One boat at
  * a time moves in each lane, so boats in different lanes, even at the same
- * dock, do not wait for each other.
+ * dock, do not wait for each other. Docks that happen to line up have the
+ * same row or column, but each its own lane, well apart: see sharesLane.
  */
 export function fairwayOf(w: World, jetty: number, berth: number): number | undefined {
   docks(w);
@@ -950,6 +951,23 @@ export function fairwayOf(w: World, jetty: number, berth: number): number | unde
   const m = w.map;
   // Berth beside the jetty tile (east or west): a lane down that column.
   return m.yOf(berth) === m.yOf(jetty) ? 2 * m.xOf(berth) + 1 : 2 * m.yOf(berth);
+}
+
+/**
+ * Whether the lane boat `o` holds is the one boat `b` needs for this berth:
+ * in the same row or column, and along the same dock, or along another in
+ * line with it so near that the two would meet as they line up for their
+ * berths or run out from them, each half as far again as its length.
+ */
+function sharesLane(w: World, b: Boat, jetty: number, berth: number, o: Boat): boolean {
+  if (o.fairway === undefined || o.fairway !== fairwayOf(w, jetty, berth)) return false;
+  // Pulling out, it has left its berth: where it cast off from.
+  const at = o.castOff ?? o.berth;
+  const dock = o.castDock ?? o.jetty;
+  if (at < 0 || w.dockKey.get(dock) === w.dockKey.get(jetty)) return true;
+  const m = w.map;
+  const apart = Math.abs(m.xOf(at) - m.xOf(berth)) + Math.abs(m.yOf(at) - m.yOf(berth));
+  return apart < 1.5 * (B.VESSELS[b.vessel].length + B.VESSELS[o.vessel].length);
 }
 
 /**
@@ -964,14 +982,11 @@ export function fairwayFree(
   berth: number,
   leaving = false,
 ): boolean {
-  const key = fairwayOf(w, jetty, berth);
   const m = w.map;
   const far = (o: Boat) =>
     o.state === 'arriving' &&
     Math.hypot(m.xOf(o.berth) + 0.5 - o.x, m.yOf(o.berth) + 0.5 - o.y) > B.FAIRWAY_FAR;
-  return (
-    key === undefined || !w.boats.some((o) => o !== b && o.fairway === key && !(leaving && far(o)))
-  );
+  return !w.boats.some((o) => o !== b && sharesLane(w, b, jetty, berth, o) && !(leaving && far(o)));
 }
 
 /** Take the fairway to this boat's berth if no other boat holds it. */

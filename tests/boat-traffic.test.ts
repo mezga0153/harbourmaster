@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as B from '../src/sim/balance';
-import { TICKS_PER_DAY } from '../src/sim/types';
+import { Build, Terrain, TICKS_PER_DAY } from '../src/sim/types';
 import { World } from '../src/sim/world';
 import { playDay } from './bot';
 import { addContract } from '../src/sim/systems/economy';
+import { fairwayOf, freeFairway, takeFairway } from '../src/sim/systems/boats/traffic';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -124,4 +125,79 @@ describe('Small boats in a busy harbour', () => {
     }
     expect(left).toBeGreaterThan(1);
   }, 60_000);
+});
+
+describe('Lanes at docks in line with each other', () => {
+  /** Two quays along the same columns, `gap` rows of water between them, and a boat for each. */
+  function twoQuays(gap: number): Any {
+    const w: Any = World.create(7, 96);
+    const boat = w.boats[0];
+    const m = w.map;
+    for (let y = 20; y < 80; y++) {
+      for (let x = 40; x < 80; x++) {
+        const i = m.idx(x, y);
+        m.terrain[i] = Terrain.Water;
+        m.ocean[i] = 1;
+        m.depth[i] = 10;
+        m.build[i] = Build.None;
+      }
+    }
+    const top = 36;
+    const second = top + 6 + gap;
+    for (const y0 of [top, second]) {
+      for (let y = y0; y < y0 + 6; y++) for (const x of [50, 51]) m.build[m.idx(x, y)] = Build.Quay;
+    }
+    w.forget();
+    // Beside the last row of the first quay, and the first row of the second.
+    const [near, far] = [top + 5, second].map((y) => ({
+      berth: m.idx(52, y),
+      jetty: m.idx(51, y),
+    }));
+    const at = (id: number, c: Any) => ({
+      ...boat,
+      id,
+      state: 'arriving',
+      ...c,
+      fairway: undefined,
+    });
+    const a = at(1, near);
+    const b = at(2, far);
+    w.boats = [a, b];
+    return { w, m, a, b, near, far };
+  }
+
+  it('are held apart from each other, but one boat at a time still at each', () => {
+    const { w, m, a, b, near, far } = twoQuays(12);
+    expect(fairwayOf(w, near.jetty, near.berth)).toBe(fairwayOf(w, far.jetty, far.berth));
+    expect(takeFairway(w, a)).toBe(true);
+    expect(takeFairway(w, b)).toBe(true);
+    // Another berth along the first quay waits for the boat coming in there.
+    const c = { ...a, id: 3, berth: m.idx(52, 36), jetty: m.idx(51, 36), fairway: undefined };
+    w.boats.push(c);
+    expect(takeFairway(w, c)).toBe(false);
+    // As it does for one pulling out, by where that cast off from.
+    Object.assign(a, {
+      state: 'leaving',
+      castOff: a.berth,
+      castDock: a.jetty,
+      berth: -1,
+      jetty: -1,
+    });
+    expect(takeFairway(w, c)).toBe(false);
+    freeFairway(w, a);
+    expect(takeFairway(w, c)).toBe(true);
+  });
+
+  it('are one lane where the docks are so near that ships lining up would meet', () => {
+    const { w, a, b } = twoQuays(3);
+    expect(takeFairway(w, a)).toBe(true);
+    expect(takeFairway(w, b)).toBe(false);
+    // Long ships need more room than fishing boats do.
+    const wide = twoQuays(7);
+    expect(takeFairway(wide.w, wide.a)).toBe(true);
+    expect(takeFairway(wide.w, wide.b)).toBe(true);
+    wide.b.fairway = undefined;
+    wide.b.vessel = 'feeder';
+    expect(takeFairway(wide.w, wide.b)).toBe(false);
+  });
 });

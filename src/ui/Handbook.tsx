@@ -190,8 +190,8 @@ export const TOPICS: Record<TopicId, Topic> = {
         </p>
         <p>
           Berths in a line along one side of a dock share a lane, and one boat at a time comes in or
-          pulls out along it. In a busy port, berths on other sides, or on docks out of line with
-          each other, let more boats in than a longer dock does.
+          pulls out along it. In a busy port, berths on other sides, or on another dock well away
+          from it, let more boats in than a longer dock does.
         </p>
         <p>
           The harbour master sends boats to a berth under a jib crane first, if it has room in crate

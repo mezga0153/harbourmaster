@@ -953,7 +953,7 @@ export function anchorWhy(b: Boat): string {
   if (b.noBerth !== 'lane') {
     return 'every berth it can use is taken: build another jetty or berth, or unload the boats alongside faster';
   }
-  return 'a berth is free, but another boat is coming in or pulling out in the lane to it, and only one at a time may. Berths in a line along one side of a dock share a lane: build the next on another side, or on a dock out of line with this one';
+  return 'a berth is free, but another boat is coming in or pulling out in the lane to it, and only one at a time may. Berths in a line along one side of a dock share a lane: build the next on another side, or on another dock well away from this one';
 }
 
 /**
